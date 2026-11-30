@@ -215,10 +215,16 @@ Neovim を再起動し、日本語入力に切り替えてから別アプリへ�
 
 日本語入力中は `j` がIMEの未確定文字になり、Neovim の `jj` マッピングに届きません。そこで Google日本語入力のローマ字テーブルで `jj` を ESC 文字（U+001B）に変換し、`DirectInput` 属性で即確定させます。Neovim は ESC を受け取って Normal モードへ戻り、上記の `InsertLeave` で英数に切り替わります。キー監視の常駐プロセスは不要です。
 
+設定（自動バックアップ）:
+
 ```zsh
-python3 ~/.config/nvim/tools/macos/google-japanese-input/jj-esc.py            # 設定（自動バックアップ）
-python3 ~/.config/nvim/tools/macos/google-japanese-input/jj-esc.py --status   # 確認
-python3 ~/.config/nvim/tools/macos/google-japanese-input/jj-esc.py --remove   # 元の「っ」+ j に戻す
+python3 ~/.config/nvim/tools/macos/google-japanese-input/jj-esc.py
+```
+
+確認:
+
+```zsh
+python3 ~/.config/nvim/tools/macos/google-japanese-input/jj-esc.py --status
 ```
 
 - 設定ファイル `~/Library/Application Support/Google/JapaneseInput/config1.db` を書き換え、変換エンジンを再起動します。バックアップは同じ場所に `config1.db.bak-日時` で作られます。
@@ -227,6 +233,12 @@ python3 ~/.config/nvim/tools/macos/google-japanese-input/jj-esc.py --remove   # 
 - 設定画面でローマ字テーブルを編集・保存すると `DirectInput` 属性が消えるため、その後はスクリプトを再実行してください。
 - macOS のターミナル上の Neovim で動作を確認済みです。
 - 同梱の `romanji-hiragana.tsv` は Mozc の標準ローマ字テーブルです（`LICENSE.mozc`）。
+
+元に戻す（元の「っ」+ j に戻す）:
+
+```zsh
+python3 ~/.config/nvim/tools/macos/google-japanese-input/jj-esc.py --remove
+```
 
 ### Windows
 
