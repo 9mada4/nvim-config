@@ -12,6 +12,7 @@
 - [How to update](#how-to-update)
 - [If you require SSH](#if-you-require-ssh)
 - [Folder structure](#folder-structure)
+- [Uninstall (macOS / Homebrew)](#uninstall-brew)
 
 ## todo
 
@@ -48,6 +49,9 @@ brew install ripgrep
 brew install codex
 brew install daipeihust/tap/im-select
 brew install tree-sitter-cli
+brew install node
+brew install pandoc
+brew install --cask mactex-no-gui
 ```
 - pngpaste: 画像コピペ用, gh: github, glow: md preview用, ripgrep: テキスト検索用
 - im-select: Neovim 起動時・フォーカス復帰時・挿入モード終了時の英数切り替え用
@@ -400,3 +404,29 @@ nvim --clean --headless +"lua dofile(vim.fn.stdpath('config') .. '/scripts/save-
 ```
 
 Output: `docs/STRUCTURE.txt`
+
+<h2 id="uninstall-brew"></h2>
+
+## Uninstall (macOS / Homebrew)
+
+「1. Install Neovim」で入れたものをまとめて削除するコマンド。
+
+> [!WARNING]
+> この設定のために入れたものに限らず、以前から入っていたものや、他のアプリ・ツールが使っているものも削除される(`node`、`gh`、`ripgrep`、`mactex-no-gui` など)。残したいものはその行を除いて実行する。
+
+```zsh
+brew uninstall nvim
+brew uninstall --cask font-fira-code-nerd-font
+brew uninstall --cask font-udev-gothic-nf
+brew uninstall gh
+brew uninstall pngpaste
+brew uninstall glow
+brew uninstall ripgrep
+brew uninstall codex
+brew uninstall daipeihust/tap/im-select
+brew uninstall tree-sitter-cli
+brew uninstall node
+brew uninstall pandoc
+brew uninstall --cask mactex-no-gui
+brew untap daipeihust/tap
+```
