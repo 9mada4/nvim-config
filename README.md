@@ -5,7 +5,7 @@
 - [2. Set Font](#set-font)
 - [3. Clone config](#clone-config)
 - [4. Open Neovim](#open-neovim)
-- [5. Codex image shortcut](#codex-image-shortcut)
+- [5. Codex image shortcut (optional)](#codex-image-shortcut)
 - [6. IME setting (optional)](#ime-setting)
 - [7. Neogit](#neogit)
 - [8. First setup checklist](#first-setup-checklist)
@@ -15,6 +15,17 @@
 - [Uninstall (macOS / Homebrew)](#uninstall-brew)
 
 ## todo
+
+インストール時にやること(かっこ内は必要な場合のみ):
+
+1. (Homebrew をセットアップ: https://brew.sh ) ※macOS。Windows は winget を使う
+2. brew コマンドで必要ソフトをインストール → [1](#install-neovim)
+3. Font を設定 → [2](#set-font)
+4. 設定をクローン → [3](#clone-config)
+5. Neovim を開き、`:Lazy` → `S` でプラグインを読み込む → [4](#open-neovim)
+6. (Codex の画像ショートカットを設定) → [5](#codex-image-shortcut)
+7. (IME を設定) → [6](#ime-setting)
+8. チェックリストで確認 → [8](#first-setup-checklist)
 
 <h2 id="install-neovim"></h2>
 
@@ -139,6 +150,8 @@ Markdown のブラウザプレビューで `mermaid version 10.2.3` のエラー
 <h2 id="codex-image-shortcut"></h2>
 
 ## 5. Codex image shortcut
+(optional)
+
 macOS の Shortcuts.app(ショートカット.app)で、クリップボードの画像を特定のパスへ同じファイル名で上書き保存できるようにしておきます。Shortcuts.app 側の詳細設定は割愛します。
 
 この設定では、保存先を次のファイルとして扱います。
