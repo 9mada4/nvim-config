@@ -55,6 +55,10 @@ brew install --cask mactex-no-gui
 ```
 - pngpaste: 画像コピペ用, gh: github, glow: md preview用, ripgrep: テキスト検索用
 - im-select: Neovim 起動時・フォーカス復帰時・挿入モード終了時の英数切り替え用
+- tree-sitter-cli: nvim-treesitter(コードを構文解析して色分け・インデントに使うプラグイン)のパーサーのビルド用
+- node: Mason での LSP(pyright、ts_ls、html)導入と markdown-preview.nvim のビルド用
+- pandoc: Markdown から PDF への変換(md-pdf.nvim)用
+- mactex-no-gui: LaTeX のビルド(latexmk、uplatex)と Markdown の PDF 化(lualatex)用
 
 <h2 id="set-font"></h2>
 
