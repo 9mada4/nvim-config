@@ -47,6 +47,7 @@ brew install glow
 brew install ripgrep
 brew install codex
 brew install daipeihust/tap/im-select
+brew install tree-sitter-cli
 ```
 - pngpaste: 画像コピペ用, gh: github, glow: md preview用, ripgrep: テキスト検索用
 - im-select: Neovim 起動時・フォーカス復帰時・挿入モード終了時の英数切り替え用
