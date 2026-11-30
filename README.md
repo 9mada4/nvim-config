@@ -430,3 +430,4 @@ brew uninstall pandoc
 brew uninstall --cask mactex-no-gui
 brew untap daipeihust/tap
 ```
+- `brew untap daipeihust/tap`: `im-select` の導入時に自動で登録されたtap(公式以外のリポジトリ)を登録解除する。`im-select` を消してもtapは残り、`brew update` の確認対象になる。害はないので省略可。同じtapから他のものを入れている場合は実行しない。
