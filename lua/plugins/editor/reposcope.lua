@@ -90,8 +90,7 @@ return {
           vim.api.nvim_win_set_config(state.win, float_config())
         end
 
-        vim.api.nvim_set_hl(0, "ReposcopeCloneTerm", { bg = "#1b2133", fg = "#c7d2fe" })
-        vim.api.nvim_set_hl(0, "ReposcopeCloneTermBorder", { fg = "#7aa2f7", bg = "#1b2133" })
+        -- ReposcopeCloneTerm* の色は tokyonight.lua の on_highlights で背景に合わせて設定
         vim.wo[state.win].winhighlight = "Normal:ReposcopeCloneTerm,FloatBorder:ReposcopeCloneTermBorder"
         vim.wo[state.win].number = false
         vim.wo[state.win].relativenumber = false

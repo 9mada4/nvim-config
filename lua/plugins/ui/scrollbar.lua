@@ -4,7 +4,6 @@ return {
     branch = "refactor/v2", -- Remove after v2 lands on main.
     event = { "BufReadPost", "BufNewFile" },
     config = function()
-      local colors = require("tokyonight.colors").setup()
       local providers = require("scrollbar.providers")
 
       local function cursorword_marks(bufnr)
@@ -74,35 +73,35 @@ return {
         marks = {
           Cursor = {
             text = "•",
-            highlight = { fg = colors.fg_gutter },
+            highlight = "ScrollMarkCursor",
           },
           Search = {
-            highlight = { fg = colors.orange },
+            highlight = "ScrollMarkSearch",
           },
           Error = {
-            highlight = { fg = colors.error },
+            highlight = "ScrollMarkError",
           },
           Warn = {
-            highlight = { fg = colors.warning },
+            highlight = "ScrollMarkWarn",
           },
           Info = {
-            highlight = { fg = colors.info },
+            highlight = "ScrollMarkInfo",
           },
           Hint = {
-            highlight = { fg = colors.hint },
+            highlight = "ScrollMarkHint",
           },
           Misc = {
             text = { "•", "•" },
-            highlight = { fg = "#5a678f" },
+            highlight = "ScrollMarkMisc",
           },
           GitAdd = {
-            highlight = { fg = colors.green },
+            highlight = "ScrollMarkGitAdd",
           },
           GitChange = {
-            highlight = { fg = colors.yellow },
+            highlight = "ScrollMarkGitChange",
           },
           GitDelete = {
-            highlight = { fg = colors.red },
+            highlight = "ScrollMarkGitDelete",
           },
         },
         providers = {
@@ -128,7 +127,7 @@ return {
           thumb = {
             text = " ",
             blend = 45,
-            highlight = { bg = colors.bg_highlight },
+            highlight = "ScrollMarkThumb",
             hide_if_all_visible = true,
           },
         },

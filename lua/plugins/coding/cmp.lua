@@ -14,7 +14,7 @@ return {
 
       require("config.cmp_html_tag_pairs").register()
       tex_commands.register()
-      vim.api.nvim_set_hl(0, "CmpBorderWhite", { fg = "#ffffff", bg = "NONE" })
+      -- CmpBorderWhite の色は tokyonight.lua の on_highlights で背景に合わせて設定
 
       cmp.setup({
         snippet = {
