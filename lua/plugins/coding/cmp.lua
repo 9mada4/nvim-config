@@ -14,6 +14,8 @@ return {
 
       require("config.cmp_html_tag_pairs").register()
       tex_commands.register()
+      require("config.cmp_footer_hint").setup()
+      require("config.cmp_call_parens").setup(cmp)
       -- CmpBorderWhite の色は tokyonight.lua の on_highlights で背景に合わせて設定
 
       cmp.setup({
@@ -25,7 +27,7 @@ return {
         window = {
           completion = cmp.config.window.bordered({
             border = "rounded",
-            winhighlight = "Normal:NormalFloat,FloatBorder:CmpBorderWhite,CursorLine:Visual,Search:None",
+            winhighlight = "Normal:NormalFloat,FloatBorder:CmpBorderWhite,FloatFooter:Comment,CursorLine:Visual,Search:None",
           }),
           documentation = cmp.config.window.bordered({
             border = "rounded",
@@ -47,6 +49,25 @@ return {
               cmp.complete()
             end
           end, { "i" }),
+          -- メニューが出ているときだけ Tab / S-Tab で選択。出ていなければ snippet の移動か通常の Tab
+          ["<Tab>"] = cmp.mapping(function(fallback)
+            if cmp.visible() then
+              cmp.select_next_item({ behavior = cmp.SelectBehavior.Select })
+            elseif luasnip.locally_jumpable(1) then
+              luasnip.jump(1)
+            else
+              fallback()
+            end
+          end, { "i", "s" }),
+          ["<S-Tab>"] = cmp.mapping(function(fallback)
+            if cmp.visible() then
+              cmp.select_prev_item({ behavior = cmp.SelectBehavior.Select })
+            elseif luasnip.locally_jumpable(-1) then
+              luasnip.jump(-1)
+            else
+              fallback()
+            end
+          end, { "i", "s" }),
           ["<C-Space>"] = cmp.mapping.complete(),
           ["<C-e>"] = cmp.mapping.abort(),
           ["<CR>"] = cmp.mapping.confirm({ select = false }),
