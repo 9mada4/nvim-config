@@ -94,6 +94,83 @@ return {
                     hl["@markup.link.url"] = { fg = "#5b6178", underline = true }
                 end
 
+                -- Neogit を色分けして見やすくする。Neogit は未定義のグループにだけ既定色を入れるので、
+                -- ここで決めた色がそのまま使われる。
+                -- dark は moon の色、light は白に対してコントラスト 4.5 以上の色。
+                local ng = {
+                    blue = pick(c.blue, "#186df0"),
+                    orange = pick(c.orange, "#c35009"),
+                    yellow = pick(c.yellow, "#9c6a00"),
+                    green = pick(c.green, "#2c8430"),
+                    cyan = pick(c.cyan, "#007da6"),
+                    magenta = pick(c.magenta, "#a425e0"),
+                    purple = pick(c.purple, "#7b3fe4"),
+                    red = pick(c.red, "#cc2f2f"),
+                    teal = pick(c.teal, "#0a8375"),
+                    text = pick(c.fg_dark, "#4a5175"),
+                }
+                hl.NeogitStatusHEAD = { fg = ng.blue, bold = true } -- Head: / Merge: / Push:
+                hl.NeogitSectionHeader = { fg = ng.orange, bold = true }
+                hl.NeogitSectionHeaderCount = { fg = ng.yellow }
+                -- セクション見出しは種類ごとに色を分ける
+                for group, color in pairs({
+                    NeogitUntrackedfiles = ng.red,
+                    NeogitUnstagedchanges = ng.orange,
+                    NeogitStagedchanges = ng.green,
+                    NeogitRecentcommits = ng.magenta,
+                    NeogitStashes = ng.purple,
+                    NeogitUnpushedchanges = ng.cyan,
+                    NeogitUnpulledchanges = ng.teal,
+                    NeogitUnmergedchanges = ng.yellow,
+                    NeogitMerging = ng.yellow,
+                    NeogitRebasing = ng.yellow,
+                    NeogitPicking = ng.yellow,
+                    NeogitReverting = ng.yellow,
+                    NeogitBisecting = ng.yellow,
+                }) do
+                    hl[group] = { fg = color, bold = true }
+                end
+                -- ステータス上部のキー一覧（config/neogit.lua）。項目ごとに色を分け、キーは太字
+                for label, color in pairs({
+                    Diff = ng.cyan,
+                    Stage = ng.green,
+                    Unstage = ng.orange,
+                    Commit = ng.blue,
+                    Discard = ng.red,
+                    Pull = ng.teal,
+                    Push = ng.magenta,
+                    Stash = ng.purple,
+                    Help = ng.yellow,
+                    Close = ng.text,
+                }) do
+                    hl["NeogitHint" .. label] = { fg = color }
+                    hl["NeogitHint" .. label .. "Key"] = { fg = color, bold = true }
+                end
+                hl.NeogitObjectId = { fg = ng.purple } -- コミットのハッシュ
+                hl.NeogitBranch = { fg = ng.green, bold = true }
+                hl.NeogitBranchHead = { fg = ng.green, bold = true, underline = true }
+                hl.NeogitRemote = { fg = ng.cyan, bold = true }
+                hl.NeogitTagName = { fg = ng.yellow }
+                hl.NeogitTagDistance = { fg = ng.cyan }
+                hl.NeogitUnmergedInto = { fg = ng.magenta, bold = true }
+                hl.NeogitUnpushedTo = { fg = ng.magenta, bold = true }
+                hl.NeogitUnpulledFrom = { fg = ng.magenta, bold = true }
+                hl.NeogitFilePath = { fg = ng.cyan, italic = true }
+                hl.NeogitChangeModified = { fg = ng.blue, bold = true }
+                hl.NeogitChangeAdded = { fg = ng.green, bold = true }
+                hl.NeogitChangeNewFile = { fg = ng.green, bold = true }
+                hl.NeogitChangeDeleted = { fg = ng.red, bold = true }
+                hl.NeogitChangeRenamed = { fg = ng.magenta, bold = true }
+                hl.NeogitChangeUpdated = { fg = ng.orange, bold = true }
+                hl.NeogitChangeCopied = { fg = ng.cyan, bold = true }
+                hl.NeogitChangeUnmerged = { fg = ng.yellow, bold = true }
+                -- ポップアップのキー
+                hl.NeogitPopupActionKey = { fg = ng.orange, bold = true }
+                hl.NeogitPopupSwitchKey = { fg = ng.magenta }
+                hl.NeogitPopupOptionKey = { fg = ng.magenta }
+                hl.NeogitPopupConfigKey = { fg = ng.magenta }
+                hl.NeogitPopupSectionTitle = { fg = ng.blue, bold = true }
+
                 -- 通常バッファのハイライトには alpha 透過が効かないため、
                 -- 背景差をかなり弱くして VSCode 風の薄い見え方に寄せる。
                 hl.CursorWord = {

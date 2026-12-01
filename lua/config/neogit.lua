@@ -78,9 +78,14 @@ function M.update_hints(buf)
       end
     end
     table.sort(keys)
+    -- 項目ごとの色は tokyonight.lua の on_highlights で NeogitHint<Label>(Key) として設定する。
+    -- 他のテーマでも表示が崩れないよう、未定義なら従来のグループにリンクしておく。
+    local group = "NeogitHint" .. label
+    vim.api.nvim_set_hl(0, group .. "Key", { link = "NeogitPopupActionKey", default = true })
+    vim.api.nvim_set_hl(0, group, { link = "NeogitSubtleText", default = true })
     return {
-      { keys[1] or "<unmapped>", "NeogitPopupActionKey" },
-      { " " .. label, "NeogitSubtleText" },
+      { keys[1] or "<unmapped>", group .. "Key" },
+      { " " .. label, group },
     }
   end
   local function line(entries)
