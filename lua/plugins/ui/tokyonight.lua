@@ -87,7 +87,8 @@ return {
 
                     hl["@markup.raw.markdown_inline"] = { fg = "#9b2c6f", bg = "#eef0f6" }
 
-                    local link = "#0a7562"
+                    -- リンクは青（白に対してコントラスト 6.2）。くすんだ緑は見にくかったため
+                    local link = "#1558d6"
                     hl["@markup.link"] = { fg = link }
                     hl["@markup.link.label"] = { fg = link, underline = true }
                     hl["@markup.link.url"] = { fg = "#5b6178", underline = true }
