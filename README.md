@@ -368,6 +368,12 @@ nvim --clean --headless -i NONE -l tests/neogit-popup.lua
 nvim --clean --headless -l tests/commit-msg.lua
 ```
 
+引用符で包む入力（`"` `` ` `` `「` `『`）、引数なし関数の `()`、補完メニューの Tab 選択とヒントは nvim-autopairs と nvim-cmp に合わせて動かしています。`:Lazy update` のあとは次のテストで壊れていないか確かめます。
+
+```zsh
+nvim --clean --headless -i NONE -l tests/editing-pairs.lua
+```
+
 <h2 id="first-setup-checklist"></h2>
 
 ## 8. First setup checklist

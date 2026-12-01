@@ -1,5 +1,7 @@
 -- 補完メニューの枠の下辺に操作のヒント（C-n/C-p など）を出す。
--- nvim-cmp には footer の設定がないので、メニューを開く・更新するたびに付け直す。
+-- nvim-cmp には footer の設定がないので、メニューを開く・更新するたびに出る
+-- menu_opened イベント（:h cmp-function で公開されている）で付け直す。
+-- ウィンドウ番号だけは公開 API がないので、取れなければ何もしない。
 local M = {}
 
 -- 幅に収まる最初のものを使う（メニューが細いときは短い版にする）
@@ -34,19 +36,15 @@ function M.apply(win)
   end
 end
 
-function M.setup()
-  local entries_view = require("cmp.view.custom_entries_view")
-  if entries_view._footer_hint_patched then
-    return
-  end
-  entries_view._footer_hint_patched = true
-
-  local open = entries_view.open
-  entries_view.open = function(self, ...)
-    local result = open(self, ...)
-    M.apply(self.entries_win and self.entries_win.win)
-    return result
-  end
+function M.setup(cmp)
+  cmp.event:on("menu_opened", function(event)
+    local view = type(event) == "table" and event.window
+    local entries_win = type(view) == "table" and view.entries_win
+    local win = type(entries_win) == "table" and entries_win.win
+    if type(win) == "number" then
+      M.apply(win)
+    end
+  end)
 end
 
 return M

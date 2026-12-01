@@ -14,7 +14,7 @@ return {
 
       require("config.cmp_html_tag_pairs").register()
       tex_commands.register()
-      require("config.cmp_footer_hint").setup()
+      require("config.cmp_footer_hint").setup(cmp)
       require("config.cmp_call_parens").setup(cmp)
       -- CmpBorderWhite の色は tokyonight.lua の on_highlights で背景に合わせて設定
 

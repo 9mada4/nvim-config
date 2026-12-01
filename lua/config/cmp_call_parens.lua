@@ -128,11 +128,11 @@ function M.on_confirm_done(event)
   end
 end
 
----( キー。確定直後の引数なし関数なら "()" を返し、そうでなければ nil。
-function M.on_paren(bufnr)
+---( を打つ直前に呼ぶ。確定直後の引数なし関数なら true（このときは () の外にカーソルを置く）。
+function M.consume(bufnr)
   local record = pending[bufnr]
   if not record then
-    return nil
+    return false
   end
   local mark = vim.api.nvim_buf_get_extmark_by_id(bufnr, ns, record.mark, {})
   local row, col = unpack(vim.api.nvim_win_get_cursor(0))
@@ -145,8 +145,9 @@ function M.on_paren(bufnr)
     and line:sub(1, col):sub(-#record.name) == record.name
     and line:sub(col + 1, col + 1) ~= "("
   then
-    return "()"
+    return true
   end
+  return false
 end
 
 function M.setup(cmp)
