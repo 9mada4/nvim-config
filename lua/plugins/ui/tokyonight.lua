@@ -42,12 +42,23 @@ return {
                 hl.LineNrBelow = { fg = line_nr_fg, bg = "NONE" }
                 hl.CursorLineNr = { fg = pick("#c0caf5", c.fg), bg = "NONE", bold = true }
 
-                hl.htmlH1 = { fg = pick("#82aaff", c.blue), bold = true }
-                hl.htmlH2 = { fg = pick("#ff9e64", c.orange), bg = "NONE", bold = true }
-                hl.htmlH3 = { fg = pick("#9ece6a", c.green), bold = true }
-                hl.htmlH4 = { fg = pick("#73daca", c.teal), bold = true }
-                hl.htmlH5 = { fg = pick("#bb9af7", c.magenta), bold = true }
-                hl.htmlH6 = { fg = pick("#bb9aaa", c.purple), bold = true }
+                -- 白背景用の見出しの色。fg は bg に対しても白に対しても
+                -- コントラスト 4.5 以上にしてある（ターミナルの自動補正で暗くされないように）
+                local light_headings = {
+                    { fg = "#1d4ed8", bg = "#e3ecfd" }, -- 青
+                    { fg = "#a6410a", bg = "#fdeee2" }, -- 橙
+                    { fg = "#2a7019", bg = "#e7f4e2" }, -- 緑
+                    { fg = "#0d7363", bg = "#def3ef" }, -- 青緑
+                    { fg = "#8b2fc9", bg = "#f1e7fb" }, -- 紫
+                    { fg = "#6941b8", bg = "#ece6f7" }, -- 藤色
+                }
+
+                hl.htmlH1 = { fg = pick("#82aaff", light_headings[1].fg), bold = true }
+                hl.htmlH2 = { fg = pick("#ff9e64", light_headings[2].fg), bg = "NONE", bold = true }
+                hl.htmlH3 = { fg = pick("#9ece6a", light_headings[3].fg), bold = true }
+                hl.htmlH4 = { fg = pick("#73daca", light_headings[4].fg), bold = true }
+                hl.htmlH5 = { fg = pick("#bb9af7", light_headings[5].fg), bold = true }
+                hl.htmlH6 = { fg = pick("#bb9aaa", light_headings[6].fg), bold = true }
                 for level = 1, 6 do
                     hl["@markup.heading." .. level .. ".html"] = {
                         link = "@markup.heading." .. level .. ".markdown",
@@ -55,6 +66,32 @@ return {
                 end
 
                 hl.MsgArea = { fg = pick("#ff9e64", c.orange), bold = true }
+
+                -- 白背景のときだけ、本文・見出し・コード・リンクの色を読みやすく差し替える。
+                -- tokyonight day のままだと本文が青一色になり、見出しやインラインコードの
+                -- 文字が背景に対して薄く、ターミナルに勝手に暗くされてくすんで見えるため。
+                if not dark then
+                    local text = "#343b58"
+                    for _, group in ipairs({ "Normal", "NormalNC", "NormalFloat" }) do
+                        hl[group].fg = text
+                    end
+
+                    hl.Title = { fg = light_headings[1].fg, bold = true }
+                    for level, color in ipairs(light_headings) do
+                        hl["@markup.heading." .. level .. ".markdown"] = {
+                            fg = color.fg,
+                            bg = color.bg,
+                            bold = true,
+                        }
+                    end
+
+                    hl["@markup.raw.markdown_inline"] = { fg = "#9b2c6f", bg = "#eef0f6" }
+
+                    local link = "#0a7562"
+                    hl["@markup.link"] = { fg = link }
+                    hl["@markup.link.label"] = { fg = link, underline = true }
+                    hl["@markup.link.url"] = { fg = "#5b6178", underline = true }
+                end
 
                 -- 通常バッファのハイライトには alpha 透過が効かないため、
                 -- 背景差をかなり弱くして VSCode 風の薄い見え方に寄せる。
