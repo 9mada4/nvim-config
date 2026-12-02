@@ -1,0 +1,6 @@
+{
+  "editorMode": "vim",
+  "vimInsertModeRemaps": {
+    "jj": "<Esc>"
+  }
+}

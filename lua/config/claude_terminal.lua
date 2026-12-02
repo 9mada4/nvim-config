@@ -15,8 +15,13 @@ local SCAN_LINES = 15
 
 local settings_cache = { stamp = nil, vim = false }
 
+-- Neovim から Claude を開くときに --settings で渡す設定（Vim モード，jj で NORMAL へ）
+function M.settings_path()
+  return vim.fs.joinpath(vim.fn.stdpath("config"), "claude", "settings.json")
+end
+
 -- ~/.claude/settings.json の editorMode が "vim" か（変更時だけ読み直す）
-local function claude_vim_enabled()
+local function user_vim_enabled()
   local path = vim.fn.expand("~/.claude/settings.json")
   local stat = vim.uv.fs_stat(path)
   if not stat then
@@ -49,10 +54,20 @@ function M.is_claude_buf(buf)
   return cmd:lower():find("claude", 1, true) ~= nil
 end
 
+-- Spc cc（claudecode.nvim）で開いた Claude は settings_path() を渡しているので必ず Vim モード．
+-- 自分で :terminal claude と打った場合などは ~/.claude/settings.json を見る．
+local function claude_vim_enabled(buf)
+  local ok, terminal = pcall(require, "claudecode.terminal")
+  if ok and terminal.get_active_terminal_bufnr and terminal.get_active_terminal_bufnr() == buf then
+    return true
+  end
+  return user_vim_enabled()
+end
+
 -- "insert" / "normal" / nil（Vim モードでない，確認ダイアログ中などで判定できない）
 function M.vim_mode(buf)
   buf = buf or vim.api.nvim_get_current_buf()
-  if not M.is_claude_buf(buf) or not claude_vim_enabled() then
+  if not M.is_claude_buf(buf) or not claude_vim_enabled(buf) then
     return nil
   end
 

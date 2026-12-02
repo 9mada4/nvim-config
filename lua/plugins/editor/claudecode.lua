@@ -24,10 +24,16 @@ return {
       require("config.claude_terminal").setup()
     end,
     opts = function()
-      local cmd = vim.fn.exepath("claude")
-      if cmd == "" then
-        cmd = nil
+      local exe = vim.fn.exepath("claude")
+      if exe == "" then
+        exe = "claude"
       end
+
+      -- このリポジトリの claude/settings.json（Vim モード，jj で NORMAL へ）を読ませる．
+      -- ~/.claude/settings.json より優先され，Neovim から開いた Claude だけに効く．
+      local cmd = vim.fn.shellescape(exe)
+        .. " --settings "
+        .. vim.fn.shellescape(require("config.claude_terminal").settings_path())
 
       return {
         terminal_cmd = cmd,

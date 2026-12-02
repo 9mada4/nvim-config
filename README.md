@@ -341,6 +341,8 @@ Neovim の中で Claude Code と Codex を開けます。どちらも画面の�
 
 そのほかのキーは `Spc ?` のヒントの `[AI]` 欄を見てください。
 
+Neovim から開いた Claude には、このリポジトリの `claude/settings.json` を `--settings` で渡しています。入力欄は Vim モードで、`jj` でノーマルに戻ります。`~/.claude/settings.json` を変えなくても、クローンやプルだけで反映されます。
+
 <h2 id="first-setup-checklist"></h2>
 
 ## 8. First setup checklist
