@@ -5,14 +5,15 @@
 - [2. Set Font](#set-font)
 - [3. Clone config](#clone-config)
 - [4. Open Neovim](#open-neovim)
-- [5. Codex image shortcut (optional)](#codex-image-shortcut)
-- [6. IME setting (optional)](#ime-setting)
-- [7. Neogit](#neogit)
+- [5. IME setting (optional)](#ime-setting)
+- [6. Neogit](#neogit)
+- [7. AI (Claude Code / Codex)](#ai)
 - [8. First setup checklist](#first-setup-checklist)
 - [How to update](#how-to-update)
 - [If you require SSH](#if-you-require-ssh)
 - [Folder structure](#folder-structure)
 - [Uninstall (macOS / Homebrew)](#uninstall-brew)
+- [Archive](#archive)
 
 ## todo
 
@@ -23,9 +24,8 @@
 3. Font を設定 → [2](#set-font)
 4. 設定をクローン → [3](#clone-config)
 5. Neovim を開き、`:Lazy` → `S` でプラグインを読み込む → [4](#open-neovim)
-6. (Codex の画像ショートカットを設定) → [5](#codex-image-shortcut)
-7. (IME を設定) → [6](#ime-setting)
-8. チェックリストで確認 → [8](#first-setup-checklist)
+6. (IME を設定) → [5](#ime-setting)
+7. チェックリストで確認 → [8](#first-setup-checklist)
 
 <h2 id="install-neovim"></h2>
 
@@ -57,6 +57,7 @@ brew install gh
 brew install pngpaste
 brew install glow
 brew install ripgrep
+brew install --cask claude-code
 brew install codex
 brew install daipeihust/tap/im-select
 brew install tree-sitter-cli
@@ -64,6 +65,7 @@ brew install node
 brew install pandoc
 brew install --cask mactex-no-gui
 ```
+- claude-code, codex: Neovim 内で使う AI の CLI
 - pngpaste: 画像コピペ用, gh: github, glow: md preview用, ripgrep: テキスト検索用
 - im-select: Neovim 起動時・フォーカス復帰時・挿入モード終了時の英数切り替え用
 - tree-sitter-cli: nvim-treesitter(コードを構文解析して色分け・インデントに使うプラグイン)のパーサーのビルド用
@@ -147,57 +149,9 @@ nvim
 
 Markdown のブラウザプレビューで `mermaid version 10.2.3` のエラーが出る場合は、`:Lazy build markdown-preview.nvim` で Mermaid 11 を導入し、Neovim を再起動してください。プラグイン本体に更新がない場合、`Sync` だけでは再ビルドされません。
 
-<h2 id="codex-image-shortcut"></h2>
-
-## 5. Codex image shortcut
-(optional)
-
-macOS の Shortcuts.app(ショートカット.app)で、クリップボードの画像を特定のパスへ同じファイル名で上書き保存できるようにしておきます。Shortcuts.app 側の詳細設定は割愛します。
-
-この設定では、保存先を次のファイルとして扱います。
-
-```zsh
-$HOME/Pictures/Screenshot/screenshotToText.png
-```
-
-ターミナルで環境変数を設定する．`~/.zshrc` に設定を追加して永続化．
-
-```zsh
-echo 'export CHAPPY_SCREENSHOT_PATH="$HOME/Pictures/Screenshot/screenshotToText.png"' >> ~/.zshrc
-```
-
-確認:
-
-```zsh
-echo "$CHAPPY_SCREENSHOT_PATH"
-mkdir -p "$(dirname "$CHAPPY_SCREENSHOT_PATH")"
-cd "$(dirname "$CHAPPY_SCREENSHOT_PATH")"
-ls -l "$CHAPPY_SCREENSHOT_PATH"
-```
-
-`CHAPPY_SCREENSHOT_PATH` は画像ファイルのパスなので、`cd "$CHAPPY_SCREENSHOT_PATH"` ではなく `cd "$(dirname "$CHAPPY_SCREENSHOT_PATH")"` を使います。
-
-Neovim 内の Codex では次のショートカットを使えます。
-
-- `<leader>cc`: Codex を開閉
-- `<leader>cf`: Codex へ移動
-- `<leader>ci`: `$CHAPPY_SCREENSHOT_PATH` の画像パスを Codex に送信
-- Visual mode の `<leader>cs`: 選択範囲を Codex に送信
-
-`<leader>ci` は、環境変数が未設定の場合も `$HOME/Pictures/Screenshot/screenshotToText.png` を既定値として使います。
-
-Codex CLI に直接打つコマンド:
-
-- `Ctrl-J`: 入力欄で改行
-- `/model`: モデル変更
-- `/new`: 新規チャット
-- `Spc+ci`: 画像パス送信
-- `/vim`: Vim モード切替
-- `/exit`: Codex 終了
-
 <h2 id="ime-setting"></h2>
 
-## 6. IME setting
+## 5. IME setting
 (optional)
 
 ### macOS
@@ -278,7 +232,7 @@ powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\tools\wind
 
 <h2 id="neogit"></h2>
 
-## 7. Neogit
+## 6. Neogit
 
 Neovim で `<Space>gg` を押すと Neogit のステータス画面が開きます。
 
@@ -374,6 +328,19 @@ nvim --clean --headless -l tests/commit-msg.lua
 nvim --clean --headless -i NONE -l tests/editing-pairs.lua
 ```
 
+<h2 id="ai"></h2>
+
+## 7. AI (Claude Code / Codex)
+
+Neovim の中で Claude Code と Codex を開けます。どちらも画面の下半分に開きます。
+
+1. ターミナルで `claude` と `codex` を一度起動し、ログインしておく
+2. Neovim で次のキーを押す
+   - Claude Code: `Spc cc`
+   - Codex: `Spc xc`
+
+そのほかのキーは `Spc ?` のヒントの `[AI]` 欄を見てください。
+
 <h2 id="first-setup-checklist"></h2>
 
 ## 8. First setup checklist
@@ -457,6 +424,7 @@ brew uninstall gh
 brew uninstall pngpaste
 brew uninstall glow
 brew uninstall ripgrep
+brew uninstall --cask claude-code
 brew uninstall codex
 brew uninstall daipeihust/tap/im-select
 brew uninstall tree-sitter-cli
@@ -466,3 +434,11 @@ brew uninstall --cask mactex-no-gui
 brew untap daipeihust/tap
 ```
 - `brew untap daipeihust/tap`: `im-select` の導入時に自動で登録されたtap(公式以外のリポジトリ)を登録解除する。`im-select` を消してもtapは残り、`brew update` の確認対象になる。害はないので省略可。同じtapから他のものを入れている場合は実行しない。
+
+<h2 id="archive"></h2>
+
+## Archive
+
+### Codex image shortcut（廃止）
+
+Shortcuts.app でクリップボードの画像を `$CHAPPY_SCREENSHOT_PATH`（既定は `~/Pictures/Screenshot/screenshotToText.png`）に保存し、`Spc ci` でそのパスを Codex に送る機能でした。Claude Code も Codex も入力欄で `Ctrl-V` を押せば画像を直接貼れるので、廃止しました。コードはコミット `e761236` の `lua/plugins/editor/codex.lua` に残っています。`~/.zshrc` の `CHAPPY_SCREENSHOT_PATH` は不要になったので消してかまいません。

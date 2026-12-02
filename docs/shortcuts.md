@@ -22,14 +22,19 @@
        CSV   Spc + cv  表表示ON/OFF（初期はOFF）
              Tab/Shift-Tab/Enter  セル移動（表表示ON時）
 
-[Codex] Spc + cc  Codex開閉
-            + cf  Codexへ移動
-            + ci  画像パス送信
-       v選択 + cs  選択範囲送信
+[AI]   Claude: Spc + c_   Codex: Spc + x_
+       Spc + cc / xc  開閉
+           + cf / xf  移動
+       v選択 + cs / xs  選択範囲送信
+           + ca / cd  差分を採用 / 却下（Claudeのみ）
+       Ctrl-V      画像貼り付け（⌘Vではない）
        Ctrl-J      入力欄で改行
+       Esc         中断 / Vimモード時はノーマルへ
+       Esc Esc     Neovimのノーマルモードへ
        /model      モデル変更
        /vim        Vimモード切替
-       /exit       Codex終了
+       /clear /new 新規チャット（Claude / Codex）
+       /exit       終了
 
        Vmode 行全体 単語 Cursorから終わりまで   
  Copy   vy     yy   vwy    Y       

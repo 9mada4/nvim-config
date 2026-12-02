@@ -38,11 +38,11 @@ return {
     end
 
     local function codex_hint()
-      return "Codex  Ctrl-J: newline  /model: model  /new: new chat  Spc+xi: image  /vim: vim mode  /exit: exit"
+      return "Codex  Ctrl-J: newline  /model: model  /new: new chat  Ctrl-V: image  /vim: vim mode  /exit: exit"
     end
 
     local function claude_hint()
-      return "Claude  Ctrl-J: newline  Ctrl-V: image  /model: model  /clear: new chat  Esc: stop  /exit: exit"
+      return "Claude  Ctrl-J: newline  Ctrl-V: image  /model: model  /clear: new chat  /vim: vim mode  /exit: exit"
     end
 
     local function special_hint()
