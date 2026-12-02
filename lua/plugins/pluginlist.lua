@@ -7,6 +7,7 @@ return {
   require("plugins.ui.which-key"),
 
   require("plugins.editor.autopairs"),
+  require("plugins.editor.claudecode"),
   require("plugins.editor.codex"),
   require("plugins.editor.comment"),
   require("plugins.editor.csvview"),

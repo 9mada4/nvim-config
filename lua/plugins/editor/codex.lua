@@ -38,10 +38,10 @@ return {
       "CodexTreeAdd",
     },
     keys = {
-      { "<leader>cc", "<cmd>Codex<CR>", desc = "Codex: Toggle" },
-      { "<leader>cf", "<cmd>CodexFocus<CR>", desc = "Codex: Focus" },
-      { "<leader>ci", send_chappy_screenshot_to_codex, desc = "Codex: Send screenshot image" },
-      { "<leader>cs", "<cmd>CodexSend<CR>", mode = "v", desc = "Codex: Send selection" },
+      { "<leader>xc", "<cmd>Codex<CR>", desc = "Codex: Toggle" },
+      { "<leader>xf", "<cmd>CodexFocus<CR>", desc = "Codex: Focus" },
+      { "<leader>xi", send_chappy_screenshot_to_codex, desc = "Codex: Send screenshot image" },
+      { "<leader>xs", "<cmd>CodexSend<CR>", mode = "v", desc = "Codex: Send selection" },
     },
     opts = function()
       local cmd = vim.fn.exepath("codex")

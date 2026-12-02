@@ -21,12 +21,28 @@ return {
       return vim.api.nvim_buf_get_name(bufnr):lower():find("codex", 1, true) ~= nil
     end
 
+    -- ターミナル名は term://<cwd>//<pid>:<cmd> なので，cwd ではなく cmd 部分で判定する
+    local function is_claude_terminal()
+      local bufnr = vim.api.nvim_get_current_buf()
+      if vim.bo[bufnr].buftype ~= "terminal" then
+        return false
+      end
+
+      local name = vim.api.nvim_buf_get_name(bufnr)
+      local cmd = name:match("^term://.*//%d+:(.*)$") or name
+      return cmd:lower():find("claude", 1, true) ~= nil
+    end
+
     local function reposcope_hint()
       return "Reposcope  <CR>: search  <C-c>: clone  <C-v>: README  <Esc>: close"
     end
 
     local function codex_hint()
-      return "Codex  Ctrl-J: newline  /model: model  /new: new chat  Spc+ci: image  /vim: vim mode  /exit: exit"
+      return "Codex  Ctrl-J: newline  /model: model  /new: new chat  Spc+xi: image  /vim: vim mode  /exit: exit"
+    end
+
+    local function claude_hint()
+      return "Claude  Ctrl-J: newline  Ctrl-V: image  /model: model  /clear: new chat  Esc: stop  /exit: exit"
     end
 
     local function special_hint()
@@ -36,11 +52,14 @@ return {
       if is_codex_terminal() then
         return codex_hint()
       end
+      if is_claude_terminal() then
+        return claude_hint()
+      end
       return ""
     end
 
     local function is_special()
-      return is_reposcope() or is_codex_terminal()
+      return is_reposcope() or is_codex_terminal() or is_claude_terminal()
     end
 
     local function not_special()
