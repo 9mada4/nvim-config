@@ -6,6 +6,7 @@
 --             Ctrl-C で Claude を中断
 -- 入力欄で Claude が NORMAL のとき：Esc でチャットへ戻る．Space と Ctrl-W は Neovim のキーとして扱う
 -- 入力欄で Claude が INSERT のとき：Space と Ctrl-W はそのまま Claude へ送る（待ち時間なし）
+-- チャットをスクロールしても，入力欄はステータスラインのヒントの真上より上へ行かない
 --
 -- Claude の状態は画面下部の表示で判定する．入力欄の下に "-- INSERT --" があれば INSERT，
 -- 入力欄があって "-- INSERT --" がなければ NORMAL とみなす．
@@ -68,15 +69,8 @@ local function claude_vim_enabled(buf)
   return user_vim_enabled()
 end
 
--- "insert" / "normal" / nil（Vim モードでない，確認ダイアログ中などで判定できない）
-function M.vim_mode(buf)
-  buf = buf or vim.api.nvim_get_current_buf()
-  if not M.is_claude_buf(buf) or not claude_vim_enabled(buf) then
-    return nil
-  end
-
-  -- ターミナルのバッファには画面下の空き行も入っている．会話が短いと入力欄が画面の上のほうにあり，
-  -- 末尾の数行が空行だけになるので，空行を飛ばしてから SCAN_LINES 行を見る．
+-- 空行でない最後の行の行番号（Claude の入力欄の下の表示．画面下の空き行は含めない）
+local function content_end(buf)
   local last = vim.api.nvim_buf_line_count(buf)
   while last > 0 do
     local from = math.max(0, last - BLANK_CHUNK)
@@ -86,11 +80,23 @@ function M.vim_mode(buf)
       i = i - 1
     end
     if i > 0 then
-      last = from + i
-      break
+      return from + i
     end
     last = from
   end
+  return 0
+end
+
+-- "insert" / "normal" / nil（Vim モードでない，確認ダイアログ中などで判定できない）
+function M.vim_mode(buf)
+  buf = buf or vim.api.nvim_get_current_buf()
+  if not M.is_claude_buf(buf) or not claude_vim_enabled(buf) then
+    return nil
+  end
+
+  -- ターミナルのバッファには画面下の空き行も入っている．会話が短いと入力欄が画面の上のほうにあり，
+  -- 末尾の数行が空行だけになるので，空行を飛ばしてから SCAN_LINES 行を見る．
+  local last = content_end(buf)
   local lines = vim.api.nvim_buf_get_lines(buf, math.max(0, last - SCAN_LINES), last, false)
 
   -- 入力欄は「罫線 / ❯ で始まる行 / … / 罫線」の形をしている
@@ -157,6 +163,37 @@ local function send(buf, keys)
   end
 end
 
+-- チャットをスクロールしても，入力欄（その下の Claude の表示）がウィンドウの一番下
+-- ＝ステータスラインのヒントの真上より上へ行かないようにする．
+-- 入力欄で打っている間（ターミナルモード）は Neovim が Claude の画面をそのまま映すので触らない．
+-- 別のウィンドウにいるときは，Claude の出力を追いかける表示を崩さないよう，バッファの末尾までにとどめる．
+local function pin_input(win)
+  if not vim.api.nvim_win_is_valid(win) then
+    return
+  end
+  local buf = vim.api.nvim_win_get_buf(win)
+  if not M.is_claude_buf(buf) then
+    return
+  end
+  local current = win == vim.api.nvim_get_current_win()
+  if current and vim.api.nvim_get_mode().mode == "t" then
+    return
+  end
+
+  local height = vim.api.nvim_win_get_height(win)
+  local last = current and content_end(buf) or vim.api.nvim_buf_line_count(buf)
+  local max_top = math.max(1, last - height + 1)
+  vim.api.nvim_win_call(win, function()
+    local view = vim.fn.winsaveview()
+    if view.topline <= max_top then
+      return
+    end
+    local so = vim.wo.scrolloff >= 0 and vim.wo.scrolloff or vim.o.scrolloff
+    local max_lnum = math.max(max_top, max_top + height - 1 - math.min(so, math.floor((height - 1) / 2)))
+    vim.fn.winrestview({ topline = max_top, lnum = math.min(view.lnum, max_lnum) })
+  end)
+end
+
 -- 入力欄の Esc：INSERT なら Claude を NORMAL にしてチャットへ，NORMAL ならそのままチャットへ．
 -- 確認ダイアログなどではそのまま Claude へ送る．
 -- snacks.nvim の Esc（2 回でノーマルへ）より後に設定するため，ターミナルモードに入るたびに付け直す．
@@ -219,6 +256,10 @@ local function attach(buf)
             vim.cmd.stopinsert()
           end
           last_mode = mode
+          -- /clear などで表示が短くなっても，入力欄が上に浮かないようにする
+          for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+            pin_input(win)
+          end
         end)
       end
 
@@ -252,6 +293,27 @@ function M.setup()
     callback = function(args)
       if M.is_claude_buf(args.buf) then
         map_esc(args.buf)
+      end
+    end,
+  })
+  -- スクロールしたとき（マウス，Ctrl-E，Ctrl-D など）と，jj / Esc でチャットへ出たとき
+  vim.api.nvim_create_autocmd("WinScrolled", {
+    group = group,
+    callback = function()
+      for id in pairs(vim.v.event) do
+        if id ~= "all" then
+          pin_input(tonumber(id))
+        end
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd("TermLeave", {
+    group = group,
+    callback = function(args)
+      if M.is_claude_buf(args.buf) then
+        vim.schedule(function()
+          pin_input(vim.api.nvim_get_current_win())
+        end)
       end
     end,
   })
