@@ -278,3 +278,27 @@ vim.keymap.set("t", "<Esc><Esc>", [[<C-\><C-n>]], {
   silent = true,
   desc = "Terminal: normal mode",
 })
+
+-- Ctrl-w H/J/K/L : ウィンドウを端へ寄せる
+-- Claude / Codex の画面（snacks.nvim）は下に開くとき高さ固定（winfixheight）が付く．
+-- そのまま右へ寄せて下へ戻すと右にいたときの高さで固定され，他のウィンドウが潰れる．
+-- サイズ固定が付いたウィンドウだけ，寄せた向きに合わせて固定を入れ替え，半分のサイズにする．
+for _, key in ipairs({ "H", "J", "K", "L" }) do
+  vim.keymap.set("n", "<C-w>" .. key, function()
+    local win = vim.api.nvim_get_current_win()
+    local fixed = vim.wo[win].winfixheight or vim.wo[win].winfixwidth
+    vim.cmd("wincmd " .. key)
+    if not fixed then
+      return
+    end
+
+    local vertical = key == "H" or key == "L"
+    vim.wo[win].winfixheight = not vertical
+    vim.wo[win].winfixwidth = vertical
+    if vertical then
+      vim.api.nvim_win_set_width(win, math.floor(vim.o.columns * 0.5))
+    else
+      vim.api.nvim_win_set_height(win, math.floor((vim.o.lines - vim.o.cmdheight - 1) * 0.5))
+    end
+  end, { desc = "Window: move to " .. key .. " edge" })
+end
