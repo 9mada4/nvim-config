@@ -44,6 +44,8 @@ winget install -e --id charmbracelet.glow    # markdownプレビュー用
 winget install -e --id GitHub.cli    # octo.nvim用
 winget install -e --id OpenJS.NodeJS.LTS
 winget install --source winget --exact --id tree-sitter.tree-sitter-cli
+winget install -e --id Anthropic.ClaudeCode    # Claude Code CLI
+npm install -g @openai/codex    # Codex CLI（Node.js を入れたあとで実行）
 ```
 - Nodejsは管理者必要かも
 
