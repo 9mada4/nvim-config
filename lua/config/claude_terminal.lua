@@ -15,6 +15,7 @@ local M = {}
 local RULE = "─"
 local PROMPT = "❯"
 local SCAN_LINES = 15
+local BLANK_CHUNK = 50
 
 local settings_cache = { stamp = nil, vim = false }
 
@@ -74,8 +75,23 @@ function M.vim_mode(buf)
     return nil
   end
 
-  local count = vim.api.nvim_buf_line_count(buf)
-  local lines = vim.api.nvim_buf_get_lines(buf, math.max(0, count - SCAN_LINES), count, false)
+  -- ターミナルのバッファには画面下の空き行も入っている．会話が短いと入力欄が画面の上のほうにあり，
+  -- 末尾の数行が空行だけになるので，空行を飛ばしてから SCAN_LINES 行を見る．
+  local last = vim.api.nvim_buf_line_count(buf)
+  while last > 0 do
+    local from = math.max(0, last - BLANK_CHUNK)
+    local chunk = vim.api.nvim_buf_get_lines(buf, from, last, false)
+    local i = #chunk
+    while i > 0 and not chunk[i]:match("%S") do
+      i = i - 1
+    end
+    if i > 0 then
+      last = from + i
+      break
+    end
+    last = from
+  end
+  local lines = vim.api.nvim_buf_get_lines(buf, math.max(0, last - SCAN_LINES), last, false)
 
   -- 入力欄は「罫線 / ❯ で始まる行 / … / 罫線」の形をしている
   local prompt_at
