@@ -1,8 +1,11 @@
--- Neovim 内の Claude Code の画面で，Claude の Vim モードに合わせてキーを振り分ける．
+-- Neovim 内の Claude Code の画面で，Claude の Vim モードと Neovim のモードをつなぐ．
 --
--- Claude が INSERT のとき：Space と Ctrl-W はそのまま Claude へ送る（待ち時間なし）
--- Claude が NORMAL のとき：Space と Ctrl-W を Neovim のキーとして扱う
---   Space cc で Claude を閉じる，Ctrl-W h/j/k/l で移動，Ctrl-W L で右へ寄せる など
+-- Claude が INSERT → NORMAL になったら（jj / Esc），Neovim のノーマルモードへ出てチャットを操作する．
+--   チャット：j/k・矢印・v で選択・y でコピー・/ で検索など，Neovim のキーがそのまま使える
+--             i / a / I / A で入力欄へ戻り Claude を INSERT に，Enter で入力欄へ（Claude は NORMAL のまま）
+--             Ctrl-C で Claude を中断
+-- 入力欄で Claude が NORMAL のとき：Esc でチャットへ戻る．Space と Ctrl-W は Neovim のキーとして扱う
+-- 入力欄で Claude が INSERT のとき：Space と Ctrl-W はそのまま Claude へ送る（待ち時間なし）
 --
 -- Claude の状態は画面下部の表示で判定する．入力欄の下に "-- INSERT --" があれば INSERT，
 -- 入力欄があって "-- INSERT --" がなければ NORMAL とみなす．
@@ -15,7 +18,7 @@ local SCAN_LINES = 15
 
 local settings_cache = { stamp = nil, vim = false }
 
--- Neovim から Claude を開くときに --settings で渡す設定（Vim モード，jj で NORMAL へ）
+-- Neovim から Claude を開くときに --settings で渡す設定（Vim モード，jj で NORMAL へ，描画は default（全画面オフ））
 function M.settings_path()
   return vim.fs.joinpath(vim.fn.stdpath("config"), "claude", "settings.json")
 end
@@ -117,23 +120,85 @@ local function route(buf, key)
   end
 end
 
+-- Claude の入力へキーをそのまま送る
+local function send(buf, keys)
+  local chan = vim.bo[buf].channel
+  if chan and chan > 0 then
+    vim.api.nvim_chan_send(chan, keys)
+  end
+end
+
+-- 入力欄の Esc：INSERT なら Claude を NORMAL にしてチャットへ，NORMAL ならそのままチャットへ．
+-- 確認ダイアログなどではそのまま Claude へ送る．
+-- snacks.nvim の Esc（2 回でノーマルへ）より後に設定するため，ターミナルモードに入るたびに付け直す．
+local function map_esc(buf)
+  vim.keymap.set("t", "<Esc>", function()
+    local mode = M.vim_mode(buf)
+    if mode == "insert" then
+      return [[<Esc><C-\><C-n>]]
+    elseif mode == "normal" then
+      return [[<C-\><C-n>]]
+    end
+    return "<Esc>"
+  end, { buffer = buf, nowait = true, expr = true, desc = "Claude: Esc (NORMAL ではチャットへ)" })
+end
+
+-- チャットから入力欄へ戻る．key を渡すと，Claude が NORMAL のときにそのキーも送る（i なら INSERT へ）
+local function to_input(buf, key)
+  return function()
+    if key and M.vim_mode(buf) == "normal" then
+      send(buf, key)
+    end
+    vim.cmd.startinsert()
+  end
+end
+
 local function attach(buf)
   local opts = { buffer = buf, nowait = true, expr = true, remap = true }
   vim.keymap.set("t", "<Space>", route(buf, "<Space>"),
     vim.tbl_extend("force", opts, { desc = "Claude: Space (NORMAL では Neovim のキー)" }))
   vim.keymap.set("t", "<C-w>", route(buf, "<C-w>"),
     vim.tbl_extend("force", opts, { desc = "Claude: Ctrl-W (NORMAL ではウィンドウ操作)" }))
+  map_esc(buf)
 
-  -- Claude の表示が変わったらステータスラインのヒントを更新する（まとめて 1 回）
-  local pending = false
+  -- チャット（Neovim のノーマルモード）のキー
+  for _, key in ipairs({ "i", "a", "I", "A" }) do
+    vim.keymap.set("n", key, to_input(buf, key), { buffer = buf, desc = "Claude: 入力欄へ (INSERT)" })
+  end
+  vim.keymap.set("n", "<CR>", to_input(buf), { buffer = buf, desc = "Claude: 入力欄へ (NORMAL のまま)" })
+  vim.keymap.set("n", "<C-c>", function()
+    send(buf, "\3")
+  end, { buffer = buf, desc = "Claude: 中断" })
+
+  -- Claude が INSERT → NORMAL になったら（jj など）チャットへ出る．
+  -- 表示が変わるたびに 1 回だけ判定し，ステータスラインのヒントもまとめて更新する．
+  local last_mode
+  local checking, refreshing = false, false
   vim.api.nvim_buf_attach(buf, false, {
     on_lines = function()
-      if pending then
+      if not checking then
+        checking = true
+        vim.schedule(function()
+          checking = false
+          if not vim.api.nvim_buf_is_valid(buf) then
+            return
+          end
+          local mode = M.vim_mode(buf)
+          if last_mode == "insert" and mode == "normal"
+            and vim.api.nvim_get_current_buf() == buf
+            and vim.api.nvim_get_mode().mode == "t" then
+            vim.cmd.stopinsert()
+          end
+          last_mode = mode
+        end)
+      end
+
+      if refreshing then
         return
       end
-      pending = true
+      refreshing = true
       vim.defer_fn(function()
-        pending = false
+        refreshing = false
         local ok, lualine = pcall(require, "lualine")
         if ok then
           lualine.refresh({ place = { "statusline" } })
@@ -144,11 +209,20 @@ local function attach(buf)
 end
 
 function M.setup()
+  local group = vim.api.nvim_create_augroup("ClaudeTerminalKeys", { clear = true })
   vim.api.nvim_create_autocmd("TermOpen", {
-    group = vim.api.nvim_create_augroup("ClaudeTerminalKeys", { clear = true }),
+    group = group,
     callback = function(args)
       if M.is_claude_buf(args.buf) then
         attach(args.buf)
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd("TermEnter", {
+    group = group,
+    callback = function(args)
+      if M.is_claude_buf(args.buf) then
+        map_esc(args.buf)
       end
     end,
   })

@@ -36,12 +36,14 @@ return {
     end
 
     local function claude_hint()
-      -- Claude の Vim モードが NORMAL のとき，または Neovim のノーマルモードに出ているとき
-      local in_terminal_mode = vim.api.nvim_get_mode().mode == "t"
-      if not in_terminal_mode or claude_terminal.vim_mode() == "normal" then
-        return "Claude NORMAL  i/a: insert  Spc cc: hide  C-w k/h: up/left window  C-w L: move right  C-w J: move bottom"
+      -- Neovim のノーマル（チャットの操作）/ 入力欄で Claude が NORMAL / INSERT
+      if vim.api.nvim_get_mode().mode ~= "t" then
+        return "Claude CHAT  j/k v y: browse  i/a: insert  Enter: input (normal)  C-c: interrupt  Spc cc: hide  C-w: window"
       end
-      return "Claude  jj: normal  Ctrl-J: newline  Ctrl-V: image  /model: model  /clear: new chat  /exit: exit"
+      if claude_terminal.vim_mode() == "normal" then
+        return "Claude NORMAL  Esc: chat  i/a: insert  Spc cc: hide  C-w k/h: up/left window  C-w L: move right  C-w J: move bottom"
+      end
+      return "Claude  jj/Esc: chat  Ctrl-J: newline  Ctrl-V: image  /model: model  /clear: new chat  /exit: exit"
     end
 
     local function special_hint()

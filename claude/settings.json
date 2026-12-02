@@ -2,5 +2,6 @@
   "editorMode": "vim",
   "vimInsertModeRemaps": {
     "jj": "<Esc>"
-  }
+  },
+  "tui": "default"
 }

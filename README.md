@@ -343,7 +343,7 @@ Neovim の中で Claude Code と Codex を開けます。どちらも画面の�
 
 そのほかのキーは `Spc ?` のヒントの `[AI]` 欄を見てください。
 
-Neovim から開いた Claude には、このリポジトリの `claude/settings.json` を `--settings` で渡しています。入力欄は Vim モードで、`jj` でノーマルに戻ります。`~/.claude/settings.json` を変えなくても、クローンやプルだけで反映されます。
+Neovim から開いた Claude には、このリポジトリの `claude/settings.json` を `--settings` で渡しています。入力欄は Vim モードです。`jj` か `Esc` でノーマルに戻ると、そのまま Neovim のノーマルモードに移り、チャットを `j`/`k`・`v`・`y` などで操作できます。`i` / `a` で入力欄に戻ります。描画は `"tui": "default"`（全画面オフ）にしています。fullscreen は代替画面に描くので、Neovim にスクロールバックが残らず、チャットをさかのぼれないためです。`~/.claude/settings.json` を変えなくても、クローンやプルだけで反映されます。
 
 <h2 id="first-setup-checklist"></h2>
 

@@ -33,9 +33,12 @@
        Esc Esc     Neovimのノーマルモードへ
        /model      モデル変更
        /vim        Vimモード切替（Claudeは /config → Editor mode）
-       Claude Vimモード:  jj ノーマルへ   i / a 入力へ
-         ノーマル時  Spc cc 閉じる（Spc + 他のキーもNeovimのまま使える）
-                     Ctrl-w h/j/k/l 移動   Ctrl-w L / J 右 / 下へ寄せる
+       Claude Vimモード:  jj / Esc でチャットへ（Neovimのキーで操作）
+         チャット    j/k・v・y・/ そのまま   i / a 入力へ
+                     Enter 入力欄へ（NORMALのまま）   Ctrl-C 中断
+         入力欄NORMAL  Esc チャットへ   i / a 入力へ
+         Spc cc 閉じる（Spc + 他のキーもNeovimのまま使える）
+         Ctrl-w h/j/k/l 移動   Ctrl-w L / J 右 / 下へ寄せる
        /clear /new 新規チャット（Claude / Codex）
        /exit       終了
 

@@ -29,7 +29,8 @@ return {
         exe = "claude"
       end
 
-      -- このリポジトリの claude/settings.json（Vim モード，jj で NORMAL へ）を読ませる．
+      -- このリポジトリの claude/settings.json（Vim モード，jj で NORMAL へ，描画は default（全画面オフ））を読ませる．
+      -- fullscreen の描画は代替画面を使い，Neovim にスクロールバックが残らないので default（全画面オフ）にする．
       -- ~/.claude/settings.json より優先され，Neovim から開いた Claude だけに効く．
       local cmd = vim.fn.shellescape(exe)
         .. " --settings "
