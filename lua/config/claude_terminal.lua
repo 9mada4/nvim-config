@@ -105,6 +105,19 @@ function M.vim_mode(buf)
       return "insert"
     end
   end
+
+  -- / や @ の候補一覧が出ている間は，下部の表示が一覧に置き換わり "-- INSERT --" が消える．
+  -- これを NORMAL とみなすと，/r と打った r が Neovim の r（1 文字置換）になり E21 になるので，判定しない．
+  -- 一覧の行は "    /recap …"（4 文字字下げ）か，選択中なら "  ❯ /run …" の形をしている．
+  for i = footer_at + 1, #lines do
+    local line = lines[i]
+    if line:match("%S") then
+      if line:match("^    %S") or line:sub(1, 2 + #PROMPT + 1) == "  " .. PROMPT .. " " then
+        return nil
+      end
+      break
+    end
+  end
   return "normal"
 end
 
