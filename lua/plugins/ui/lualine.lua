@@ -21,16 +21,10 @@ return {
       return vim.api.nvim_buf_get_name(bufnr):lower():find("codex", 1, true) ~= nil
     end
 
-    -- ターミナル名は term://<cwd>//<pid>:<cmd> なので，cwd ではなく cmd 部分で判定する
-    local function is_claude_terminal()
-      local bufnr = vim.api.nvim_get_current_buf()
-      if vim.bo[bufnr].buftype ~= "terminal" then
-        return false
-      end
+    local claude_terminal = require("config.claude_terminal")
 
-      local name = vim.api.nvim_buf_get_name(bufnr)
-      local cmd = name:match("^term://.*//%d+:(.*)$") or name
-      return cmd:lower():find("claude", 1, true) ~= nil
+    local function is_claude_terminal()
+      return claude_terminal.is_claude_buf(vim.api.nvim_get_current_buf())
     end
 
     local function reposcope_hint()
@@ -42,7 +36,12 @@ return {
     end
 
     local function claude_hint()
-      return "Claude  Ctrl-J: newline  Ctrl-V: image  /model: model  /clear: new chat  /vim: vim mode  /exit: exit"
+      -- Claude の Vim モードが NORMAL のとき，または Neovim のノーマルモードに出ているとき
+      local in_terminal_mode = vim.api.nvim_get_mode().mode == "t"
+      if not in_terminal_mode or claude_terminal.vim_mode() == "normal" then
+        return "Claude NORMAL  i/a: insert  Spc cc: hide  C-w k/h: up/left window  C-w L: move right  C-w J: move bottom"
+      end
+      return "Claude  jj: normal  Ctrl-J: newline  Ctrl-V: image  /model: model  /clear: new chat  /exit: exit"
     end
 
     local function special_hint()

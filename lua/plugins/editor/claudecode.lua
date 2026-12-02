@@ -20,6 +20,9 @@ return {
       { "<leader>ca", "<cmd>ClaudeCodeDiffAccept<CR>", desc = "Claude: Accept diff" },
       { "<leader>cd", "<cmd>ClaudeCodeDiffDeny<CR>", desc = "Claude: Deny diff" },
     },
+    init = function()
+      require("config.claude_terminal").setup()
+    end,
     opts = function()
       local cmd = vim.fn.exepath("claude")
       if cmd == "" then
