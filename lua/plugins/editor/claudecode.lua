@@ -40,6 +40,10 @@ return {
         terminal_cmd = cmd,
         terminal = {
           provider = "snacks",
+          -- ウィンドウを移動して戻ったとき，入力欄（端末モード）へ勝手に入らない．
+          -- 入るとカーソルが Claude の入力欄へ移り，チャットで見ていた位置が失われたように見える．
+          -- 開いた直後の INSERT は claude_terminal.lua（TermOpen）で行う．
+          auto_insert = false,
           snacks_win_opts = {
             position = "bottom",
             height = 0.5,

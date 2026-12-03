@@ -434,6 +434,14 @@ function M.setup()
     callback = function(args)
       if M.is_claude_buf(args.buf) then
         attach(args.buf)
+        -- 開いた直後だけ入力欄（INSERT）へ．あとで戻ってきたときは，チャットで見ていた位置のまま
+        -- 通常モードで開く（claudecode.nvim の auto_insert = false と合わせる）
+        local buf = args.buf
+        vim.schedule(function()
+          if vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_get_current_buf() == buf then
+            vim.cmd.startinsert()
+          end
+        end)
       end
     end,
   })
