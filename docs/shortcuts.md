@@ -29,6 +29,8 @@
            + ca / cd  差分を採用 / 却下（Claudeのみ）
        Ctrl-V      画像貼り付け（⌘Vではない）
        Ctrl-J      入力欄で改行
+       Enter       Claude: 1行なら送信 / 複数行なら改行
+       Shift-Enter Claude: 1行なら改行 / 複数行なら送信
        Esc         中断 / Vimモード時はノーマルへ
        Esc Esc     Neovimのノーマルモードへ
        /model      モデル変更

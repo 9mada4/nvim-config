@@ -17,6 +17,8 @@
 
 ## todo
 
+- [ ] `<` / `>` のタブ移動で，コメントアウトした行が移動しない
+
 インストール時にやること(かっこ内は必要な場合のみ):
 
 1. (Homebrew をセットアップ: https://brew.sh ) ※macOS。Windows は winget を使う
@@ -344,6 +346,8 @@ Neovim の中で Claude Code と Codex を開けます。どちらも画面の�
 そのほかのキーは `Spc ?` のヒントの `[AI]` 欄を見てください。
 
 Neovim から開いた Claude には、このリポジトリの `claude/settings.json` を `--settings` で渡しています。入力欄は Vim モードです。`jj` か `Esc` でノーマルに戻ると、そのまま Neovim のノーマルモードに移り、チャットを `j`/`k`・`v`・`y` などで操作できます。`i` / `a` で入力欄に戻ります。描画は `"tui": "default"`（全画面オフ）にしています。fullscreen は代替画面に描くので、Neovim にスクロールバックが残らず、チャットをさかのぼれないためです。`~/.claude/settings.json` を変えなくても、クローンやプルだけで反映されます。
+
+入力欄（INSERT）の `Enter` は、入力が1行なら送信、複数行なら改行です。`Shift+Enter` はその逆で、1行なら改行して複数行にし、複数行なら送信します。複数行かどうかは、入力欄の下の `ctrl+g to edit in …` の表示と各行の長さで判定しています。Claude のキー設定（`keybindings.json`）では Enter の動きを入力の行数で変えられないので、Neovim 側で振り分けています。ターミナルで直接 `claude` を起動したときは Claude の既定どおり（`Enter` で送信、`Shift+Enter` で改行）です。
 
 <h2 id="first-setup-checklist"></h2>
 

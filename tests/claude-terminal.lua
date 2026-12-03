@@ -45,4 +45,51 @@ check(mode_of({ "✻ Done", rule, "❯ hello", rule, "  ▶▶ auto mode on" }) 
 -- / の候補一覧が出ている間は判定しない
 check(mode_of({ "✻ Done", rule, "❯ /r", rule, "    /recap  summarize" }) == nil, "slash-command list is not judged")
 
+-- 入力欄が複数行か（実際の Claude の画面（幅 60）を写したもの）
+local wide = string.rep("─", 60)
+local function multi_of(input, hint)
+  local lines = { "✻ Done", wide }
+  vim.list_extend(lines, input)
+  vim.list_extend(lines, { wide, "  -- INSERT -- ⏵⏵ auto mode on (shift+tab to cycle)", hint })
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  local multi = claude.input_multiline(buf)
+  vim.api.nvim_buf_delete(buf, { force = true })
+  return multi
+end
+local effort = "                                          ● high · /effort"
+local ctrl_g = "                                 ctrl+g to edit in VS Code"
+local ctrl_y = "                              ctrl+y to paste deleted text"
+
+check(multi_of({ "❯ a" }, effort) == false, "one short line is single")
+check(multi_of({ "❯ a", "  b" }, ctrl_g) == true, "ctrl+g hint means multi-line")
+check(multi_of({ "❯ a", "  b" }, ctrl_y) == true, "short rows without the ctrl+g hint are multi-line")
+check(
+  multi_of({
+    "❯ aabcdefghij abcdefghij abcdefghij abcdefghij abcdefghij",
+    "  abcdefghij abcdefghij abcdefghij abcdefghij abcdefghij",
+    "  abcdefghij abcdefghij",
+  }, effort) == false,
+  "word-wrapped long line is single"
+)
+check(
+  multi_of({
+    "❯ iあいうえおかきくけこあいうえおかきくけこあいうえおかき",
+    "  くけこあいうえおかきくけこ abc def ghi jkl mno pqr stu",
+    "  vwx yz",
+  }, effort) == false,
+  "wrapped Japanese line is single"
+)
+check(
+  multi_of({
+    "❯ iあいうえおかきくけこあいうえおかきくけこあいうえおかき",
+    "  くけこあいうえおかきくけこ abc def ghi jkl mno pqr stu",
+    "  vwx yz",
+    "  second",
+  }, ctrl_y) == true,
+  "newline after a wrapped line is multi-line"
+)
+-- シェルモード（! で始めた入力）は ❯ ではなく "!"＋ノーブレークスペースで始まる
+check(multi_of({ "!\u{a0}echo one", "  echo two" }, ctrl_y) == true, "shell-mode input is found")
+
 print(string.format("claude-terminal: %d checks passed", checks))

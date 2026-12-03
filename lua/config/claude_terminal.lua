@@ -16,9 +16,9 @@ local M = {}
 
 local RULE = "─"
 local PROMPT = "❯"
-local SCAN_LINES = 15
 local BLANK_CHUNK = 50
 local INPUT_SCAN = 80
+local WRAP_MARGIN = 4
 
 local settings_cache = { stamp = nil, vim = false }
 
@@ -53,6 +53,11 @@ end
 
 local function is_rule(line)
   return line:sub(1, #RULE) == RULE
+end
+
+-- 入力欄の 1 行目．ふだんは ❯，! で始めたシェルモードでは !（後ろの空白はノーブレークスペース）で始まる
+local function is_prompt(line)
+  return line:sub(1, #PROMPT) == PROMPT or line:sub(1, 1) == "!"
 end
 
 function M.is_claude_buf(buf)
@@ -94,22 +99,18 @@ local function content_end(buf)
   return 0
 end
 
--- "insert" / "normal" / nil（Vim モードでない，確認ダイアログ中などで判定できない）
-function M.vim_mode(buf)
-  buf = buf or vim.api.nvim_get_current_buf()
-  if not M.is_claude_buf(buf) or not claude_vim_enabled(buf) then
-    return nil
-  end
-
+-- 画面下部の行と，その中の入力欄の ❯ の行・下の罫線の行の位置（見つからなければ nil）
+local function input_box(buf)
   -- ターミナルのバッファには画面下の空き行も入っている．会話が短いと入力欄が画面の上のほうにあり，
-  -- 末尾の数行が空行だけになるので，空行を飛ばしてから SCAN_LINES 行を見る．
+  -- 末尾の数行が空行だけになるので，空行を飛ばしてから見る．
+  -- 入力が何行にもなると入力欄の上端が上へ伸びるので，INPUT_SCAN 行まで見る．
   local last = content_end(buf)
-  local lines = vim.api.nvim_buf_get_lines(buf, math.max(0, last - SCAN_LINES), last, false)
+  local lines = vim.api.nvim_buf_get_lines(buf, math.max(0, last - INPUT_SCAN), last, false)
 
   -- 入力欄は「罫線 / ❯ で始まる行 / … / 罫線」の形をしている
   local prompt_at
   for i = #lines, 2, -1 do
-    if lines[i]:sub(1, #PROMPT) == PROMPT and is_rule(lines[i - 1]) then
+    if is_prompt(lines[i]) and is_rule(lines[i - 1]) then
       prompt_at = i
       break
     end
@@ -118,14 +119,22 @@ function M.vim_mode(buf)
     return nil
   end
 
-  local footer_at
   for i = prompt_at + 1, #lines do
     if is_rule(lines[i]) then
-      footer_at = i
-      break
+      return lines, prompt_at, i
     end
   end
-  if not footer_at then
+end
+
+-- "insert" / "normal" / nil（Vim モードでない，確認ダイアログ中などで判定できない）
+function M.vim_mode(buf)
+  buf = buf or vim.api.nvim_get_current_buf()
+  if not M.is_claude_buf(buf) or not claude_vim_enabled(buf) then
+    return nil
+  end
+
+  local lines, _, footer_at = input_box(buf)
+  if not lines then
     return nil
   end
 
@@ -150,6 +159,37 @@ function M.vim_mode(buf)
     end
   end
   return "normal"
+end
+
+-- 入力欄に改行が入っているか．
+-- 改行が入ると Claude は入力欄の下に "ctrl+g to edit in …" を出すが，"ctrl+y to paste deleted text" など
+-- ほかのヒントに置き換わることもあるので，行の長さでも確かめる．
+-- 折り返しも改行も，続きの行は 2 文字字下げの同じ形になる．続きの行の最初の語（語でなければ 1 文字）が
+-- 前の行の後ろに余裕をもって収まるのに次の行へ回っているなら，折り返しではなく改行とみなす．
+-- 右端の空きは Claude の描画しだいなので WRAP_MARGIN 列の余裕をとる．
+function M.input_multiline(buf)
+  buf = buf or vim.api.nvim_get_current_buf()
+  local lines, prompt_at, footer_at = input_box(buf)
+  if not lines then
+    return false
+  end
+
+  for i = footer_at, #lines do
+    if lines[i]:find("ctrl+g to edit in", 1, true) then
+      return true
+    end
+  end
+
+  local width = vim.fn.strdisplaywidth(lines[prompt_at - 1])
+  for i = prompt_at + 1, footer_at - 1 do
+    local body = lines[i]:gsub("^  ", "", 1)
+    local head = body:match("^[%w%p]+") or vim.fn.strcharpart(body, 0, 1)
+    local prev = vim.fn.strdisplaywidth((lines[i - 1]:gsub("%s+$", "")))
+    if prev + 1 + vim.fn.strdisplaywidth(head) <= width - WRAP_MARGIN then
+      return true
+    end
+  end
+  return false
 end
 
 -- Claude が NORMAL なら Neovim のノーマルモードに出てからキーを渡し，そうでなければ Claude へ送る．
@@ -208,7 +248,7 @@ local function input_top(buf, last)
   local from = math.max(0, last - INPUT_SCAN)
   local lines = vim.api.nvim_buf_get_lines(buf, from, last, false)
   for i = #lines, 2, -1 do
-    if lines[i]:sub(1, #PROMPT) == PROMPT and is_rule(lines[i - 1]) then
+    if is_prompt(lines[i]) and is_rule(lines[i - 1]) then
       return from + i - 1
     end
   end
@@ -368,6 +408,18 @@ local function attach(buf)
   vim.keymap.set("t", "<C-w>", route(buf, "<C-w>"),
     vim.tbl_extend("force", opts, { desc = "Claude: Ctrl-W (NORMAL ではウィンドウ操作)" }))
   map_esc(buf)
+
+  -- Enter：入力が 1 行なら送信，複数行なら改行．Shift+Enter はその逆（1 行なら改行して複数行にし，複数行なら送信）．
+  -- 振り分けるのは Claude が INSERT のときだけ．NORMAL や / の候補一覧では Claude の既定どおり
+  -- （Enter は送信・決定，Shift+Enter は改行）にする．改行は Claude の改行キー Ctrl-J（\n）で送る．
+  local function enter(shift)
+    return function()
+      local multi = M.vim_mode(buf) == "insert" and M.input_multiline(buf)
+      send(buf, (multi ~= shift) and "\n" or "\r")
+    end
+  end
+  vim.keymap.set("t", "<CR>", enter(false), { buffer = buf, desc = "Claude: 1 行なら送信，複数行なら改行" })
+  vim.keymap.set("t", "<S-CR>", enter(true), { buffer = buf, desc = "Claude: 1 行なら改行，複数行なら送信" })
 
   -- チャット（Neovim のノーマルモード）のキー
   for _, key in ipairs({ "i", "a", "I", "A" }) do
