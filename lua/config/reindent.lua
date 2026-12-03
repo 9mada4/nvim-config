@@ -179,9 +179,11 @@ local function analyze(src, lines, first, last)
   local src_opts = vim.bo[src]
   local tabstop = src_opts.tabstop
 
-  local disp, rests = {}, {}
+  local disp, rests, normalized = {}, {}, {}
   for i, line in ipairs(lines) do
     disp[i], rests[i] = split_indent(line, tabstop)
+    -- 全角スペースは構文エラーになるので，写しでは半角の空白に直しておく（列数は同じ）
+    normalized[i] = string.rep(" ", disp[i]) .. rests[i]
   end
 
   local scratch = vim.api.nvim_create_buf(false, true)
@@ -193,7 +195,7 @@ local function analyze(src, lines, first, last)
     vim.bo[scratch].filetype = ft
     vim.o.eventignore = saved_eventignore
 
-    vim.api.nvim_buf_set_lines(scratch, 0, -1, false, rests)
+    vim.api.nvim_buf_set_lines(scratch, 0, -1, false, normalized)
     vim.treesitter.start(scratch, lang)
     -- nvim-treesitter のインデントは表示中の範囲だけパースするので，全文を先に組み立てておく
     local root = vim.treesitter.get_parser(scratch, lang):parse()[1]:root()
@@ -202,7 +204,7 @@ local function analyze(src, lines, first, last)
     local is_literal_at = literal_checker(root)
     local literal = {}
     for row = 1, #lines do
-      literal[row] = is_literal_at(row, 0) -- 写しは行頭の空白を取ってある
+      literal[row] = is_literal_at(row, disp[row])
     end
     local funcs = collect_functions(root)
     local error_row = first_error_row(root, first, last)
@@ -217,23 +219,19 @@ local function analyze(src, lines, first, last)
       vim.bo[scratch].shiftwidth = SCRATCH_WIDTH
       local has_ts_indent, ts_indent = pcall(require, "nvim-treesitter.indent")
       vim.api.nvim_buf_call(scratch, function()
+        -- 書き換える前に -1（インデントを決めない行，自動インデントの行）を調べる。
+        -- これは木の形だけで決まるので，書き換え前に一度聞けば足りる
         if has_ts_indent and src_opts.indentexpr == TS_INDENTEXPR then
-          -- 書き換えずに各行の規則を聞く。行頭の空白は取ってあるので，基準はどの行も 0 列になり，
-          -- 結果は構文上の階層だけで決まる。-1 はインデントを決めない行（自動インデントの行）
           for i = 1, #lines do
-            local cols = ts_indent.get_indent(i)
-            if cols < 0 then
+            if ts_indent.get_indent(i) < 0 then
               unknown[i] = true
-              depths[i] = 0
-            else
-              depths[i] = round(cols / SCRATCH_WIDTH)
             end
           end
-        else
-          vim.cmd("silent keepjumps normal! gg=G")
-          for i = 1, #lines do
-            depths[i] = round(vim.fn.indent(i) / SCRATCH_WIDTH)
-          end
+        end
+        -- 階層は `=` と同じく上の行から順に決まる（Python などは上の行の空白を見るため）
+        vim.cmd("silent keepjumps normal! gg=G")
+        for i = 1, #lines do
+          depths[i] = round(vim.fn.indent(i) / SCRATCH_WIDTH)
         end
       end)
     end
