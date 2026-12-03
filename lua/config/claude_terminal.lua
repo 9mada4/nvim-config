@@ -7,6 +7,7 @@
 -- 入力欄で Claude が NORMAL のとき：Esc でチャットへ戻る．Space と Ctrl-W は Neovim のキーとして扱う
 -- 入力欄で Claude が INSERT のとき：Space と Ctrl-W はそのまま Claude へ送る（待ち時間なし）
 -- チャットをスクロールしても，入力欄はステータスラインのヒントの真上より上へ行かない
+-- チャットを上へスクロールして入力欄が見えなくなったら，ヒントの真上に入力欄を重ねて表示する
 --
 -- Claude の状態は画面下部の表示で判定する．入力欄の下に "-- INSERT --" があれば INSERT，
 -- 入力欄があって "-- INSERT --" がなければ NORMAL とみなす．
@@ -17,8 +18,14 @@ local RULE = "─"
 local PROMPT = "❯"
 local SCAN_LINES = 15
 local BLANK_CHUNK = 50
+local INPUT_SCAN = 80
 
 local settings_cache = { stamp = nil, vim = false }
+
+local group = vim.api.nvim_create_augroup("ClaudeTerminalKeys", { clear = true })
+local floats = {} -- [Claude のウィンドウ] = 入力欄を重ねて表示するフロート
+local is_float = {} -- [フロート] = true
+local toplines = {} -- [Claude のウィンドウ] = 前回見たときの topline
 
 -- Neovim から Claude を開くときに --settings で渡す設定（Vim モード，jj で NORMAL へ，描画は default（全画面オフ））
 function M.settings_path()
@@ -194,6 +201,139 @@ local function pin_input(win)
   end)
 end
 
+-- 入力欄の一番上の罫線の行番号（last は content_end() の値）
+local function input_top(buf, last)
+  local from = math.max(0, last - INPUT_SCAN)
+  local lines = vim.api.nvim_buf_get_lines(buf, from, last, false)
+  for i = #lines, 2, -1 do
+    if lines[i]:sub(1, #PROMPT) == PROMPT and is_rule(lines[i - 1]) then
+      return from + i - 1
+    end
+  end
+end
+
+local function close_float(win)
+  local fwin = floats[win]
+  floats[win] = nil
+  if fwin then
+    is_float[fwin] = nil
+    if vim.api.nvim_win_is_valid(fwin) then
+      vim.api.nvim_win_close(fwin, true)
+    end
+  end
+end
+
+-- フロートの背景を Claude のウィンドウと同じ色にする
+local function float_winhl(win)
+  local map = {}
+  for from, to in vim.wo[win].winhighlight:gmatch("([^:,]+):([^,]+)") do
+    map[from] = to
+  end
+  local hl = map.Normal or "Normal"
+  if win ~= vim.api.nvim_get_current_win() then
+    local nc = map.NormalNC or "NormalNC"
+    if next(vim.api.nvim_get_hl(0, { name = nc, link = false })) then
+      hl = nc
+    end
+  end
+  return ("Normal:%s,NormalNC:%s,NormalFloat:%s"):format(hl, hl, hl)
+end
+
+-- 入力欄（罫線から Claude の表示の最終行まで）が画面の下に隠れていたら，ウィンドウの一番下
+-- ＝ヒントの真上にフロートを重ね，同じバッファの入力欄の部分を映す．本物と同じ色と形で見える．
+-- （同じターミナルを小さいウィンドウでも映しても，Claude の画面サイズは縮まない）
+-- フロートの高さを返す（出していなければ 0）
+local function place_float(win)
+  local buf = vim.api.nvim_win_get_buf(win)
+  local current = win == vim.api.nvim_get_current_win()
+  if not M.is_claude_buf(buf) or (current and vim.api.nvim_get_mode().mode == "t") then
+    close_float(win)
+    return 0
+  end
+
+  local last = content_end(buf)
+  local top = last > 0 and input_top(buf, last)
+  local height = vim.api.nvim_win_get_height(win)
+  local topline = vim.fn.line("w0", win)
+  local h = top and last - top + 1 or 0
+  if not top or h >= height or topline + height - 1 >= last then
+    close_float(win)
+    return 0
+  end
+
+  local info = vim.fn.getwininfo(win)[1]
+  local config = {
+    relative = "win",
+    win = win,
+    row = height - h,
+    col = info.textoff,
+    width = math.max(1, info.width - info.textoff),
+    height = h,
+    focusable = false,
+    mouse = false,
+  }
+  local fwin = floats[win]
+  if fwin and vim.api.nvim_win_is_valid(fwin) then
+    vim.api.nvim_win_set_config(fwin, config)
+  else
+    fwin = vim.api.nvim_open_win(buf, false, vim.tbl_extend("force", config, {
+      style = "minimal",
+      noautocmd = true,
+    }))
+    floats[win] = fwin
+    is_float[fwin] = true
+    -- scrolloff があると，入力欄の罫線を一番上に置けず数行上から映ってしまう
+    vim.wo[fwin].scrolloff = 0
+  end
+  vim.wo[fwin].winhighlight = float_winhl(win)
+  vim.api.nvim_win_call(fwin, function()
+    vim.fn.winrestview({ topline = top, lnum = top, col = 0, leftcol = 0 })
+  end)
+  return h
+end
+
+-- フロートを出している間は，チャットのカーソルがフロートの下に隠れないようにする．
+-- 上へスクロールした（マウス，Ctrl-Y など）ならカーソルをフロートの上へ動かし，
+-- カーソルを下へ動かした（j，検索など）なら，カーソルがフロートの上に来るまでチャットを下へスクロールする．
+-- チャットをスクロールしたら true を返す
+local function fit_cursor(win, h)
+  local prev = toplines[win]
+  if h == 0 or win ~= vim.api.nvim_get_current_win() or vim.api.nvim_get_mode().mode == "t" then
+    return false
+  end
+
+  local visible = vim.api.nvim_win_get_height(win) - h
+  local so = vim.wo[win].scrolloff >= 0 and vim.wo[win].scrolloff or vim.o.scrolloff
+  so = math.min(so, math.floor((visible - 1) / 2))
+  local topline = vim.fn.line("w0", win)
+  local cursor = vim.api.nvim_win_get_cursor(win)
+  local limit = topline + visible - 1 - so
+  if cursor[1] <= limit then
+    return false
+  end
+
+  if prev and topline < prev then
+    vim.api.nvim_win_set_cursor(win, { math.max(topline, limit), cursor[2] })
+    return false
+  end
+  vim.api.nvim_win_call(win, function()
+    vim.fn.winrestview({ topline = cursor[1] - (visible - 1 - so) })
+  end)
+  return true
+end
+
+local function refresh(win)
+  if is_float[win] or not vim.api.nvim_win_is_valid(win) then
+    return
+  end
+  pin_input(win)
+  if fit_cursor(win, place_float(win)) then
+    pin_input(win)
+    place_float(win)
+  end
+  toplines[win] = vim.fn.line("w0", win)
+end
+
 -- 入力欄の Esc：INSERT なら Claude を NORMAL にしてチャットへ，NORMAL ならそのままチャットへ．
 -- 確認ダイアログなどではそのまま Claude へ送る．
 -- snacks.nvim の Esc（2 回でノーマルへ）より後に設定するため，ターミナルモードに入るたびに付け直す．
@@ -256,9 +396,10 @@ local function attach(buf)
             vim.cmd.stopinsert()
           end
           last_mode = mode
-          -- /clear などで表示が短くなっても，入力欄が上に浮かないようにする
+          -- /clear などで表示が短くなっても，入力欄が上に浮かないようにする．
+          -- 入力欄の高さが変わったら（改行，/ の候補一覧など），重ねている入力欄も合わせる
           for _, win in ipairs(vim.fn.win_findbuf(buf)) do
-            pin_input(win)
+            refresh(win)
           end
         end)
       end
@@ -276,10 +417,18 @@ local function attach(buf)
       end, 50)
     end,
   })
+
+  -- チャットでカーソルを動かしたとき，重ねた入力欄の下にカーソルが隠れないようにする
+  vim.api.nvim_create_autocmd("CursorMoved", {
+    group = group,
+    buffer = buf,
+    callback = function()
+      refresh(vim.api.nvim_get_current_win())
+    end,
+  })
 end
 
 function M.setup()
-  local group = vim.api.nvim_create_augroup("ClaudeTerminalKeys", { clear = true })
   vim.api.nvim_create_autocmd("TermOpen", {
     group = group,
     callback = function(args)
@@ -293,6 +442,7 @@ function M.setup()
     callback = function(args)
       if M.is_claude_buf(args.buf) then
         map_esc(args.buf)
+        close_float(vim.api.nvim_get_current_win())
       end
     end,
   })
@@ -302,7 +452,7 @@ function M.setup()
     callback = function()
       for id in pairs(vim.v.event) do
         if id ~= "all" then
-          pin_input(tonumber(id))
+          refresh(tonumber(id))
         end
       end
     end,
@@ -312,7 +462,30 @@ function M.setup()
     callback = function(args)
       if M.is_claude_buf(args.buf) then
         vim.schedule(function()
-          pin_input(vim.api.nvim_get_current_win())
+          refresh(vim.api.nvim_get_current_win())
+        end)
+      end
+    end,
+  })
+  -- Spc cc で隠したときなど，Claude のウィンドウが閉じたら重ねた入力欄も閉じる
+  vim.api.nvim_create_autocmd("WinClosed", {
+    group = group,
+    callback = function(args)
+      local win = tonumber(args.match)
+      if not win then
+        return
+      end
+      toplines[win] = nil
+      if is_float[win] then
+        is_float[win] = nil
+        for parent, fwin in pairs(floats) do
+          if fwin == win then
+            floats[parent] = nil
+          end
+        end
+      elseif floats[win] then
+        vim.schedule(function()
+          close_float(win)
         end)
       end
     end,
