@@ -43,7 +43,7 @@ return {
       if claude_terminal.vim_mode() == "normal" then
         return "Claude NORMAL  Esc: chat  i/a: insert  Spc cc: hide  C-w k/h: up/left window  C-w L: move right  C-w J: move bottom"
       end
-      return "Claude  jj/Esc: chat  Ctrl-J: newline  Ctrl-V: image  /model: model  /clear: new chat  /exit: exit"
+      return "Claude  jj/Esc: chat  C-c: interrupt  Ctrl-J: newline  Ctrl-V: image  /rewind: rewind  /model: model  /clear: new chat  /exit: exit"
     end
 
     local function special_hint()
