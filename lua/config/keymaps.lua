@@ -12,6 +12,10 @@ end
 vim.keymap.set("v", "K", ":m '<-2<CR>gv=gv")
 vim.keymap.set("v", "J", ":m '>+1<CR>gv=gv")
 
+-- Visual modeで，< / > でインデントしたあとも選択を保つ（続けて押せる）
+vim.keymap.set("x", "<", "<gv", { desc = "Indent left (keep selection)" })
+vim.keymap.set("x", ">", ">gv", { desc = "Indent right (keep selection)" })
+
 -- 検索ハイライトをON/OFF
 vim.keymap.set("n", "<leader>h", function()
   vim.opt.hlsearch = not vim.opt.hlsearch:get()
