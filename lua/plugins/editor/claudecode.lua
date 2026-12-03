@@ -38,6 +38,10 @@ return {
 
       return {
         terminal_cmd = cmd,
+        -- 見ているファイルや選択範囲を Claude へ自動で知らせない．
+        -- オンだと Neovim でウィンドウを移動しただけで，入力欄の先頭に [⧉ In foo.lua] や
+        -- [⧉ 21 lines selected] が付く．選択範囲を渡したいときは Spc cs で送る．
+        track_selection = false,
         terminal = {
           provider = "snacks",
           snacks_win_opts = {

@@ -13,6 +13,7 @@ return {
       local tex_commands = require("config.cmp_tex_commands")
 
       require("config.cmp_html_tag_pairs").register()
+      require("config.cmp_string_words").register()
       tex_commands.register()
       require("config.cmp_footer_hint").setup(cmp)
       require("config.cmp_call_parens").setup(cmp)
@@ -75,6 +76,8 @@ return {
         sources = cmp.config.sources({
           { name = "nvim_lsp" },
           { name = "path" },
+          -- 文字列（" ' `）の中だけ、バッファの文字列リテラルと識別子を出す（config/cmp_string_words.lua）
+          { name = "string_words" },
         }),
       })
 
@@ -83,6 +86,7 @@ return {
           { name = "html_tag_pairs" },
           { name = "path" },
           { name = "nvim_lsp" },
+          { name = "string_words" },
         }),
       })
 
@@ -91,6 +95,7 @@ return {
           { name = "html_tag_pairs" },
           { name = "nvim_lsp" },
           { name = "path" },
+          { name = "string_words" },
         }),
       })
 
