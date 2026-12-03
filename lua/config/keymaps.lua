@@ -16,6 +16,11 @@ vim.keymap.set("v", "J", ":m '>+1<CR>gv=gv")
 vim.keymap.set("x", "<", "<gv", { desc = "Indent left (keep selection)" })
 vim.keymap.set("x", ">", ">gv", { desc = "Indent right (keep selection)" })
 
+-- Visual modeで選んだ行だけ，構文解析に従って Tab で揃え直す（自動では揃えない）
+vim.keymap.set("x", "<leader>=", function()
+  require("config.reindent").reindent_visual()
+end, { desc = "Reindent selection (syntax, Tab)" })
+
 -- 検索ハイライトをON/OFF
 vim.keymap.set("n", "<leader>h", function()
   vim.opt.hlsearch = not vim.opt.hlsearch:get()
