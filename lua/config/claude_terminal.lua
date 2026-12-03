@@ -373,6 +373,11 @@ local function attach(buf)
   for _, key in ipairs({ "i", "a", "I", "A" }) do
     vim.keymap.set("n", key, to_input(buf, key), { buffer = buf, desc = "Claude: 入力欄へ (INSERT)" })
   end
+  -- v / V は Neovim の Visual（読み取り専用のチャット上では何も消せない）ではなく，
+  -- Claude の入力欄の Visual へ渡す．Claude が NORMAL のときだけキーを送り，ターミナルモードに入る．
+  for _, key in ipairs({ "v", "V" }) do
+    vim.keymap.set("n", key, to_input(buf, key), { buffer = buf, desc = "Claude: 入力欄の Visual へ" })
+  end
   vim.keymap.set("n", "<CR>", to_input(buf), { buffer = buf, desc = "Claude: 入力欄へ (NORMAL のまま)" })
   vim.keymap.set("n", "<C-c>", function()
     send(buf, "\3")
