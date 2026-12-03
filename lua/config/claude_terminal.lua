@@ -9,7 +9,7 @@
 -- チャットをスクロールしても，入力欄はステータスラインのヒントの真上より上へ行かない
 -- チャットを上へスクロールして入力欄が見えなくなったら，ヒントの真上に入力欄を重ねて表示する
 --
--- Claude の状態は画面下部の表示で判定する．入力欄の下に "-- INSERT --" があれば INSERT，
+-- Claude の状態は画面下部の表示で判定する．入力欄の下の罫線（とその下の行）に "-- INSERT --" があれば INSERT，
 -- 入力欄があって "-- INSERT --" がなければ NORMAL とみなす．
 
 local M = {}
@@ -129,7 +129,9 @@ function M.vim_mode(buf)
     return nil
   end
 
-  for i = footer_at + 1, #lines do
+  -- "-- INSERT --" は入力欄の下の罫線に載ることもある（"──-- INSERT -- ▶▶ auto mode on──" のように
+  -- ヒントと並ぶ）ので，罫線の行も見る．ここを見落とすと INSERT を NORMAL と誤判定し，i / a が入力欄に文字として入る．
+  for i = footer_at, #lines do
     if lines[i]:find("-- INSERT --", 1, true) then
       return "insert"
     end
