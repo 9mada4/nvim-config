@@ -3,13 +3,15 @@
 --
 -- 求めるもの（行番号は 1 始まり）:
 --   階層 depth : Treesitter のインデント規則を一時バッファに当てて求める（元の空白は使わない）
---   単位 unit  : 元の空白から，関数ごとに「1 階層の幅」を多数決で求める（半角・全角は 1 列，タブは 'tabstop'）
---   先頭 head  : 関数の先頭行。範囲内なら，範囲外の兄弟の関数の先頭に揃える（無ければ親の先頭から）。
---                範囲外なら，その先頭の元の位置をそのまま基準にする。
---   本文       : 階層 = 先頭の階層 + (行の階層 - 先頭の階層)
---   出力       : 階層の数だけ Tab。
+--   単位 unit  : 上下に並ぶ行の列の差（文字数，全角も半角も 1 文字）から，1 階層の幅を多数決で求める。
+--                範囲外どうしの組を優先する（コピーで崩れていない行の縦の位置関係）。
+--   先頭 head  : 関数の先頭行。範囲内なら，範囲外の兄弟の先頭の列に縦に揃える（無ければ親の先頭から）。
+--                範囲外なら，その先頭の今の列をそのまま基準にする。
+--   本文       : 列 = 先頭の列 + (行の階層 - 先頭の階層) × 単位
+--   出力       : 単位が 'tabstop' なら Tab，違えば空白（上下の文字と縦に揃えるため）。
 --
 -- 範囲外の行のうち，同じ関数の行が新しいインデントとずれるものは書き換えず，行数を通知する。
+-- 次の行は書き換えない: 文字列・コメント・ヒアドキュメント（終端マーカーを含む）の中，インデントを決められない行。
 -- 次の場合は何も書き換えない（理由を通知する）:
 --   - 書き換えできないバッファ / 構文インデントが無い filetype / markdown
 --   - Treesitter のパーサーが無い / 選択範囲に構文エラーがある
@@ -34,6 +36,7 @@ local FUNCTION_NODES = {
 }
 
 local FULLWIDTH = "　"
+local TS_INDENTEXPR = "v:lua.require'nvim-treesitter'.indentexpr()"
 local SCRATCH_WIDTH = 4 -- 一時バッファで階層を数えるときの 1 階層の幅（結果は階層の数にだけ使う）
 local MAX_LISTED_ROWS = 10
 
@@ -105,12 +108,17 @@ local function first_error_row(node, first, last)
   return nil
 end
 
----行 row（1 始まり）の col（0 始まりのバイト位置）が，それより前から始まる文字列・コメントの中か。
+---行 row（1 始まり）の col（0 始まりのバイト位置）が，内容として触ってはいけない場所か。
+---  - それより前から始まる文字列・コメントの中
+---  - ヒアドキュメント（本文・終端マーカー）。インデントが内容であり，終端は行頭でなければならない
 local function literal_checker(root)
   return function(row, col)
     local node = root:named_descendant_for_range(row - 1, col, row - 1, col)
     while node do
       local kind = node:type()
+      if kind:find("heredoc", 1, true) then
+        return true
+      end
       if (kind:find("string", 1, true) or kind:find("comment", 1, true)) and node:start() < row - 1 then
         return true
       end
@@ -140,8 +148,14 @@ local function collect_functions(root)
     end
     return a.stop > b.stop
   end)
-  -- 親は，自分より前に始まり自分を含む関数のうち最も後に始まるもの（最も内側）
+  return funcs
+end
+
+---関数の親を決める。親は，自分より前に始まり自分を含む関数のうち最も後に始まるもの（最も内側）。
+---funcs は collect_functions で並べ替えてあること。
+local function link_parents(funcs)
   for i, f in ipairs(funcs) do
+    f.parent = nil
     for j = i - 1, 1, -1 do
       local candidate = funcs[j]
       if candidate.head < f.head and candidate.stop >= f.stop then
@@ -150,26 +164,24 @@ local function collect_functions(root)
       end
     end
   end
-  return funcs
 end
 
----一時バッファで構文解析する。全文ではなく，先頭の空白を半角に直した写しを使う
----（全角スペースは Lua などでは構文エラーになるため）。返すもの:
+---一時バッファで構文解析する。写しは行頭の空白を取ったもの（全角スペースは Lua などでは構文エラーに
+---なるし，インデントは階層から決め直すので元の空白は要らない）。返すもの:
 ---  disp, rests : 各行の元の表示幅と，空白を除いた残り（元のバッファから）
 ---  error_row   : first..last の中の構文エラーの行（無ければ nil）
 ---  literal     : 行 → 文字列・コメントの中か
 ---  funcs       : 関数の定義
----  depths      : 行 → 階層（nvim-treesitter のインデント規則を `gg=G` して求める）
+---  depths      : 行 → 階層（nvim-treesitter のインデント規則で求める。書き換えずに各行に聞く）
 local function analyze(src, lines, first, last)
   local ft = vim.bo[src].filetype
   local lang = vim.treesitter.language.get_lang(ft) or ft
   local src_opts = vim.bo[src]
   local tabstop = src_opts.tabstop
 
-  local disp, rests, normalized = {}, {}, {}
+  local disp, rests = {}, {}
   for i, line in ipairs(lines) do
     disp[i], rests[i] = split_indent(line, tabstop)
-    normalized[i] = string.rep(" ", disp[i]) .. rests[i]
   end
 
   local scratch = vim.api.nvim_create_buf(false, true)
@@ -181,7 +193,7 @@ local function analyze(src, lines, first, last)
     vim.bo[scratch].filetype = ft
     vim.o.eventignore = saved_eventignore
 
-    vim.api.nvim_buf_set_lines(scratch, 0, -1, false, normalized)
+    vim.api.nvim_buf_set_lines(scratch, 0, -1, false, rests)
     vim.treesitter.start(scratch, lang)
     -- nvim-treesitter のインデントは表示中の範囲だけパースするので，全文を先に組み立てておく
     local root = vim.treesitter.get_parser(scratch, lang):parse()[1]:root()
@@ -190,12 +202,12 @@ local function analyze(src, lines, first, last)
     local is_literal_at = literal_checker(root)
     local literal = {}
     for row = 1, #lines do
-      literal[row] = is_literal_at(row, disp[row])
+      literal[row] = is_literal_at(row, 0) -- 写しは行頭の空白を取ってある
     end
     local funcs = collect_functions(root)
     local error_row = first_error_row(root, first, last)
 
-    local depths = {}
+    local depths, unknown = {}, {}
     if not error_row then
       vim.bo[scratch].indentexpr = src_opts.indentexpr
       vim.bo[scratch].cindent = src_opts.cindent
@@ -203,13 +215,37 @@ local function analyze(src, lines, first, last)
       vim.bo[scratch].expandtab = true
       vim.bo[scratch].tabstop = SCRATCH_WIDTH
       vim.bo[scratch].shiftwidth = SCRATCH_WIDTH
+      local has_ts_indent, ts_indent = pcall(require, "nvim-treesitter.indent")
       vim.api.nvim_buf_call(scratch, function()
-        vim.cmd("silent keepjumps normal! gg=G")
-        for i = 1, #lines do
-          depths[i] = round(vim.fn.indent(i) / SCRATCH_WIDTH)
+        if has_ts_indent and src_opts.indentexpr == TS_INDENTEXPR then
+          -- 書き換えずに各行の規則を聞く。行頭の空白は取ってあるので，基準はどの行も 0 列になり，
+          -- 結果は構文上の階層だけで決まる。-1 はインデントを決めない行（自動インデントの行）
+          for i = 1, #lines do
+            local cols = ts_indent.get_indent(i)
+            if cols < 0 then
+              unknown[i] = true
+              depths[i] = 0
+            else
+              depths[i] = round(cols / SCRATCH_WIDTH)
+            end
+          end
+        else
+          vim.cmd("silent keepjumps normal! gg=G")
+          for i = 1, #lines do
+            depths[i] = round(vim.fn.indent(i) / SCRATCH_WIDTH)
+          end
         end
       end)
     end
+
+    -- 階層が決められない行は，文字列・コメントと同じく触らない。その行を先頭とする関数も外す
+    for i in pairs(unknown) do
+      literal[i] = true
+    end
+    funcs = vim.tbl_filter(function(f)
+      return not literal[f.head]
+    end, funcs)
+    link_parents(funcs)
 
     result = {
       disp = disp,
@@ -292,29 +328,40 @@ function M.reindent_range(first, last)
     return row >= first and row <= last
   end
 
-  -- 単位: 各関数の本文の元の幅から，1 階層の幅を多数決で求める
-  local file_counts = {}
+  -- 単位（1 階層の幅，文字数）: 上下に並ぶ行のうち，階層が 1 つだけ違う組の列の差を数える。
+  -- 範囲外の組（正しく揃っているはずの行）を優先し，関数の中 → ファイル全体 → 'shiftwidth' の順に使う。
+  local function is_plain(row)
+    return rests[row] ~= "" and not literal[row]
+  end
+  local file_out = {}
   for _, f in ipairs(funcs) do
-    local counts = {}
-    for row = f.head + 1, math.min(f.stop, #lines) do
-      if rests[row] ~= "" and not literal[row] then
-        local diff = depths[row] - depths[f.head]
-        local width = disp[row] - disp[f.head]
-        if diff >= 1 and width > 0 and width % diff == 0 then
-          local value = width / diff
-          counts[value] = (counts[value] or 0) + 1
-          file_counts[value] = (file_counts[value] or 0) + 1
+    f.votes_out, f.votes_in = {}, {}
+  end
+  for row = 1, #lines - 1 do
+    local below = row + 1
+    if is_plain(row) and is_plain(below) and math.abs(depths[below] - depths[row]) == 1 then
+      local width = math.abs(disp[below] - disp[row])
+      if width > 0 then
+        local outside = not in_range(row) and not in_range(below)
+        if outside then
+          file_out[width] = (file_out[width] or 0) + 1
+        end
+        local owner = innermost_body(below) or innermost_body(row)
+        if owner then
+          local bucket = outside and owner.votes_out or owner.votes_in
+          bucket[width] = (bucket[width] or 0) + 1
         end
       end
     end
-    f.unit = mode(counts)
   end
-  local file_unit = mode(file_counts) or (shiftwidth > 0 and shiftwidth) or tabstop
+  -- 範囲内の組は崩れている可能性があるので，ファイル全体の範囲外の組より後に使う
+  local file_out_unit = mode(file_out)
+  local file_unit = file_out_unit or (shiftwidth > 0 and shiftwidth) or tabstop
+  for _, f in ipairs(funcs) do
+    f.unit = mode(f.votes_out) or file_out_unit or mode(f.votes_in) or file_unit
+  end
   local function unit_of(f)
-    return f.unit or file_unit
-  end
-  local function parent_unit(f)
-    return f.parent and unit_of(f.parent) or file_unit
+    return f and f.unit or file_unit
   end
 
   -- 範囲外の兄弟（同じ親・同じ階層）の先頭のうち，最も近いもの（上を優先）
@@ -332,40 +379,62 @@ function M.reindent_range(first, last)
     return above or below
   end
 
+  -- 先頭の目標の列（文字数）
   local head_memo = {}
-  local head_level
-  head_level = function(f)
+  local head_col
+  head_col = function(f)
     if head_memo[f] then
       return head_memo[f]
     end
-    local level
+    local col
     if not in_range(f.head) then
-      -- 範囲外の先頭は動かさない。その元の位置を階層に直して基準にする
-      level = round(disp[f.head] / parent_unit(f))
+      -- 範囲外の先頭は動かさない。今の列をそのまま基準にする
+      col = disp[f.head]
     else
       local sibling = nearest_sibling(f)
       if sibling then
-        level = round(disp[sibling.head] / parent_unit(sibling))
+        -- 範囲外の兄弟の先頭に縦に揃える
+        col = disp[sibling.head]
       elseif f.parent then
-        level = head_level(f.parent) + depths[f.head] - depths[f.parent.head]
+        col = head_col(f.parent) + (depths[f.head] - depths[f.parent.head]) * unit_of(f.parent)
       else
-        level = depths[f.head]
+        col = depths[f.head] * file_unit
       end
     end
-    head_memo[f] = level
-    return level
+    head_memo[f] = col
+    return col
   end
 
-  local function row_level(row)
+  -- 行の目標の列（文字数）
+  local function row_col(row)
     local head = head_map[row]
     if head then
-      return head_level(head)
+      return head_col(head)
     end
     local f = innermost_body(row)
     if not f then
-      return depths[row]
+      return depths[row] * file_unit
     end
-    return head_level(f) + depths[row] - depths[f.head]
+    return head_col(f) + (depths[row] - depths[f.head]) * unit_of(f)
+  end
+
+  -- 行の書き出しに使う単位: 先頭は親の本文の単位，本文は自分の関数の単位に従う
+  local function render_unit(row)
+    local head = head_map[row]
+    if head then
+      return head.parent and unit_of(head.parent) or file_unit
+    end
+    local f = innermost_body(row)
+    return f and unit_of(f) or file_unit
+  end
+
+  -- 目標の列を書く。1 階層の幅が 'tabstop' なら Tab，違うなら空白（上下の文字と縦に揃えるため）
+  local function indent_text(col, unit)
+    col = math.max(0, col)
+    if unit == tabstop then
+      return string.rep("\t", math.floor(col / tabstop)) .. string.rep(" ", col % tabstop)
+    end
+    return string.rep(" ", col)
   end
 
   -- 範囲内の書き換え
@@ -383,7 +452,7 @@ function M.reindent_range(first, last)
     elseif rest == "" then
       new_line = ""
     else
-      new_line = string.rep("\t", math.max(0, row_level(row))) .. rest
+      new_line = indent_text(row_col(row), render_unit(row)) .. rest
     end
     if new_line ~= line then
       changed = changed + 1
@@ -403,8 +472,7 @@ function M.reindent_range(first, last)
     if not in_range(row) and rests[row] ~= "" and not head_map[row] and not literal[row] then
       local f = innermost_body(row)
       if f and affected[f] then
-        local predicted = row_level(row) * tabstop
-        if disp[row] ~= predicted then
+        if disp[row] ~= row_col(row) then
           misaligned[#misaligned + 1] = row
         end
       end
@@ -417,7 +485,7 @@ function M.reindent_range(first, last)
     pcall(vim.api.nvim_win_set_cursor, 0, { first, col })
   end
 
-  local message = changed > 0 and ("%d 行を揃えました（1 階層 = Tab 1 個）"):format(changed) or "変更はありません"
+  local message = changed > 0 and ("%d 行を揃えました（1 階層 = %d 列）"):format(changed, file_unit) or "変更はありません"
   if literal_skipped > 0 then
     message = message .. ("。文字列・コメント内の %d 行は変えていません"):format(literal_skipped)
   end
