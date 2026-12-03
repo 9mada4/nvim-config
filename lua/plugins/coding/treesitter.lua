@@ -6,7 +6,10 @@ return {
     local treesitter = require("nvim-treesitter")
     treesitter.setup({})
     -- main ブランチではパーサーの導入とハイライトの開始を別々に行う。
-    treesitter.install({ "lua", "bash", "json", "markdown", "markdown_inline", "html", "latex" })
+    treesitter.install({
+      "lua", "bash", "json", "markdown", "markdown_inline", "html", "latex",
+      "python", "javascript", "typescript", "tsx", "go", "rust", "c", "cpp", "java",
+    })
 
     -- HTML 本文の Markdown 解析は .md バッファだけに適用する。
     vim.treesitter.query.add_predicate("markdown-buffer?", function(_, _, source)
