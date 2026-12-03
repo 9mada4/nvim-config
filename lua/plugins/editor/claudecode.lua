@@ -38,10 +38,6 @@ return {
 
       return {
         terminal_cmd = cmd,
-        -- 見ているファイルや選択範囲を Claude へ自動で知らせない．
-        -- オンだと Neovim でウィンドウを移動しただけで，入力欄の先頭に [⧉ In foo.lua] や
-        -- [⧉ 21 lines selected] が付く．選択範囲を渡したいときは Spc cs で送る．
-        track_selection = false,
         terminal = {
           provider = "snacks",
           snacks_win_opts = {
@@ -50,6 +46,16 @@ return {
           },
         },
       }
+    end,
+    config = function(_, opts)
+      require("claudecode").setup(opts)
+
+      -- 見ているファイルや選択範囲を Claude へ自動で知らせない．
+      -- 知らせると，Neovim でウィンドウを移動しただけで入力欄の先頭に [⧉ In foo.lua] や
+      -- [⧉ 21 lines selected] が付き，入力が折り返してレイアウトが崩れる．
+      -- track_selection = false にすると Spc cs（選択範囲を送る）まで使えなくなるので，
+      -- 選択範囲の追跡は残し，Claude への通知（selection_changed）だけを止める．
+      require("claudecode.selection").send_selection_update = function() end
     end,
   },
 }
