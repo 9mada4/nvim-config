@@ -3,5 +3,6 @@
   "vimInsertModeRemaps": {
     "jj": "<Esc>"
   },
-  "tui": "default"
+  "tui": "default",
+  "switchModelsOnFlag": true
 }
