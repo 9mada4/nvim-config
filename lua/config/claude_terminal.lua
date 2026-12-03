@@ -373,10 +373,18 @@ local function attach(buf)
   for _, key in ipairs({ "i", "a", "I", "A" }) do
     vim.keymap.set("n", key, to_input(buf, key), { buffer = buf, desc = "Claude: 入力欄へ (INSERT)" })
   end
-  -- v / V は Neovim の Visual（読み取り専用のチャット上では何も消せない）ではなく，
-  -- Claude の入力欄の Visual へ渡す．Claude が NORMAL のときだけキーを送り，ターミナルモードに入る．
+  -- v / V はカーソルの位置で振り分ける．入力欄（入力の罫線より下）にあれば Claude の Visual へ渡し，
+  -- チャットの上にあれば Neovim の Visual でチャットの文字を選べるようにする．
   for _, key in ipairs({ "v", "V" }) do
-    vim.keymap.set("n", key, to_input(buf, key), { buffer = buf, desc = "Claude: 入力欄の Visual へ" })
+    vim.keymap.set("n", key, function()
+      local last = content_end(buf)
+      local top = last > 0 and input_top(buf, last)
+      if top and vim.api.nvim_win_get_cursor(0)[1] >= top then
+        to_input(buf, key)()
+      else
+        vim.api.nvim_feedkeys(key, "n", false)
+      end
+    end, { buffer = buf, desc = "Claude: 入力欄なら Visual，チャットなら Neovim の Visual" })
   end
   vim.keymap.set("n", "<CR>", to_input(buf), { buffer = buf, desc = "Claude: 入力欄へ (NORMAL のまま)" })
   vim.keymap.set("n", "<C-c>", function()
