@@ -13,8 +13,9 @@ local function update_match()
     return
   end
 
-  local word = vim.fn.expand("<cword>")
-  if word == nil or word == "" or #word < 2 then
+  -- 空行や空白の上では <cword> が E348 を出す．エラーにするとウィンドウ移動の autocmd が止まるので無視する
+  local ok, word = pcall(vim.fn.expand, "<cword>")
+  if not ok or word == nil or word == "" or #word < 2 then
     clear_match()
     return
   end
