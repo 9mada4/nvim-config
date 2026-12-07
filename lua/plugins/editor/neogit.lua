@@ -7,6 +7,10 @@ return {
   dependencies = { "nvim-lua/plenary.nvim" },
   opts = {
     disable_hint = true,
+    commit_editor = {
+      -- 既定は英語のスペルチェック。日本語やファイル名（py など）が全部下線になるので切る。
+      spell_check = false,
+    },
     builders = {
       NeogitCommitPopup = function(builder)
         builder:new_action_group()
@@ -27,6 +31,7 @@ return {
   config = function(_, opts)
     require("neogit").setup(opts)
     require("config.neogit").setup_hints()
+    require("config.neogit").setup_commit_editor()
     require("config.neogit_popup").setup()
   end,
 }

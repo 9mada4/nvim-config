@@ -25,6 +25,10 @@ end
 -- 24bitカラー
 vim.opt.termguicolors = true
 
+-- コミットメッセージの1行目は、50桁を超えたところで色が変わらないよう全体を同じ色にする。
+-- 日本語は1文字2桁なので25文字で切れてしまい、ファイル名の途中で色が変わって見えるため。
+vim.g.gitcommit_summary_length = -1
+
 -- git commit message では swap ファイルを作らない
 vim.api.nvim_create_autocmd("FileType", {
   pattern = "gitcommit",

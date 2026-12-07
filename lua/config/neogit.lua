@@ -172,4 +172,37 @@ function M.setup_hints()
   })
 end
 
+-- Neogit のコミット画面は現在のブランチ名（main など）を matchadd で強調する。
+-- 単語の区切りを見ないので main.py や test_main の一部まで緑になり、本文が読みにくい。
+-- コメント行の "On branch main" は gitcommit の構文ハイライトでも色が付くので、この強調は消す。
+M.commit_editor_match_groups = { NeogitBranch = true, NeogitRemote = true }
+
+function M.clear_commit_editor_matches(buf)
+  if not vim.api.nvim_buf_is_valid(buf) then
+    return
+  end
+  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+    for _, match in ipairs(vim.fn.getmatches(win)) do
+      if M.commit_editor_match_groups[match.group] then
+        pcall(vim.fn.matchdelete, match.id, win)
+      end
+    end
+  end
+end
+
+function M.setup_commit_editor()
+  local group = vim.api.nvim_create_augroup("NvimConfigNeogitCommitEditor", { clear = true })
+  -- Neogit は FileType のあとに matchadd するので、次のループで消す。
+  vim.api.nvim_create_autocmd({ "FileType", "BufWinEnter" }, {
+    group = group,
+    callback = function(args)
+      if vim.bo[args.buf].filetype == "gitcommit" then
+        vim.schedule(function()
+          M.clear_commit_editor_matches(args.buf)
+        end)
+      end
+    end,
+  })
+end
+
 return M

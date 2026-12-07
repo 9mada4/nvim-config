@@ -79,7 +79,7 @@ local ok, failure = xpcall(function()
   vim.fn.chdir(temporary)
   local spec = dofile(root .. "/lua/plugins/editor/neogit.lua")
   spec.opts.kind = "replace"
-  spec.opts.commit_editor = { kind = "split", show_staged_diff = false }
+  spec.opts.commit_editor = vim.tbl_extend("force", spec.opts.commit_editor or {}, { kind = "split", show_staged_diff = false })
   spec.opts.filewatcher = { enabled = false }
   spec.opts.use_per_project_settings = false
   spec.opts.remember_settings = false
@@ -236,6 +236,16 @@ local ok, failure = xpcall(function()
   local head = git({ "rev-parse", "HEAD" })
   local task = commit("g", true)
   local buf = editor(task)
+  local editor_win = vim.fn.bufwinid(buf)
+  check(not vim.wo[editor_win].spell, "commit editor has no spell underlines")
+  wait(function()
+    for _, match in ipairs(vim.fn.getmatches(editor_win)) do
+      if match.group == "NeogitBranch" or match.group == "NeogitRemote" then
+        return false
+      end
+    end
+    return true
+  end, "branch name is not highlighted inside words such as main.py")
   check(llm_calls == 0, "c g never invokes LLM")
   check(git({ "rev-parse", "HEAD" }) == head, "generation alone never commits")
   check(vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1]:find("staged.lua", 1, true), "rule fills editor")
