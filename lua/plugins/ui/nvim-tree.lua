@@ -208,6 +208,7 @@ return {
         git_ignored = false,
       },
     })
+    require("config.nvim_tree_git_sync").setup()
     vim.keymap.set("n", "<leader>e", "<cmd>NvimTreeToggle<CR>")
   end,
 }

@@ -331,6 +331,12 @@ nvim --clean --headless -i NONE -l tests/neogit-popup.lua
 nvim --clean --headless -l tests/commit-msg.lua
 ```
 
+Neogit は別タブで開くため、そこでコミットやプッシュをするとファイルツリー（nvim-tree）の git 記号（`✗` など）が描き直されずに残ることがあります。タブを戻ったときと Neogit の操作が終わったときにツリーを読み直すようにしています（`lua/config/nvim_tree_git_sync.lua`）。nvim-tree を更新したあとは次のテストで確かめます。
+
+```zsh
+nvim --clean --headless -i NONE -l tests/nvim-tree-git-sync.lua
+```
+
 引用符で包む入力（`"` `` ` `` `「` `『`）、引数なし関数の `()`、補完メニューの Tab 選択とヒントは nvim-autopairs と nvim-cmp に合わせて動かしています。`:Lazy update` のあとは次のテストで壊れていないか確かめます。
 
 ```zsh
