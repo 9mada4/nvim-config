@@ -279,7 +279,13 @@ local function take_snapshot()
   local marks = {}
   for _, node in ipairs(found.occurrences) do
     local nsr, nsc, ner, nec = node:range()
-    marks[#marks + 1] = vim.api.nvim_buf_set_extmark(buf, ns, nsr, nsc, { end_row = ner, end_col = nec })
+    -- 置き換えても u で戻しても、その語を囲んだままになる向き
+    marks[#marks + 1] = vim.api.nvim_buf_set_extmark(buf, ns, nsr, nsc, {
+      end_row = ner,
+      end_col = nec,
+      right_gravity = false,
+      end_right_gravity = true,
+    })
   end
   snapshot = { buf = buf, old = found.old, target_mark = target_mark, marks = marks, names = found.names }
 end
@@ -362,8 +368,36 @@ local function apply(h)
   vim.notify(string.format("%d 箇所を %s に変更しました（u で戻せます）", count, new), vim.log.levels.INFO)
 end
 
+-- 置換ポップアップ（config.replace_popup）を、この変数の位置だけを候補にして開く
+local function choose_one_by_one(h)
+  local buf, old, marks = h.buf, h.old, h.marks
+  h.marks = {} -- 置換ポップアップを閉じるまで位置の印を残す
+  close_hint()
+  require("config.replace_popup").open({
+    search = old,
+    replace = h.new,
+    scope = {
+      word = old,
+      label = "同じスコープの変数 " .. old .. " だけ",
+      ranges = function()
+        local ranges = {}
+        for _, item in ipairs(remaining({ buf = buf, old = old, marks = marks })) do
+          if item.sr == item.er then
+            ranges[#ranges + 1] = { row = item.sr, first = item.sc, last = item.ec }
+          end
+        end
+        return ranges
+      end,
+      on_close = function()
+        delete_marks(buf, marks)
+      end,
+    },
+  })
+end
+
 local menu_items = {
   { key = "y", label = function(h) return string.format("あと %d 箇所も %s に変更", h.count, h.new) end, run = apply },
+  { key = "s", label = function() return "ひとつずつ選んで変更（置換ポップアップ）" end, run = choose_one_by_one },
   { key = "n", label = function() return "今回は変更しない" end, run = close_hint },
   { key = "1", label = function() return "1時間オフ" end, run = function() close_hint(); M.mute(3600, "1時間オフにしました") end },
   { key = "3", label = function() return "3時間オフ" end, run = function() close_hint(); M.mute(3 * 3600, "3時間オフにしました") end },

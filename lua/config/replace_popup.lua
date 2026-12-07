@@ -29,6 +29,27 @@ local function matches_for(buf, search)
   return matches
 end
 
+-- 外から渡された位置（同じスコープの変数など）だけを候補にする
+local function scoped_matches(buf, ranges)
+  local matches = {}
+  for _, range in ipairs(ranges) do
+    local line = vim.api.nvim_buf_get_lines(buf, range.row, range.row + 1, false)[1]
+    if line then
+      matches[#matches + 1] = {
+        row = range.row,
+        first = range.first,
+        last = range.last,
+        column = vim.fn.strchars(line:sub(1, range.first)) + 1,
+        line = line,
+      }
+    end
+  end
+  table.sort(matches, function(a, b)
+    return a.row < b.row or (a.row == b.row and a.first < b.first)
+  end)
+  return matches
+end
+
 local function input(buf)
   return vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] or ""
 end
@@ -58,6 +79,9 @@ local function close()
   if vim.api.nvim_win_is_valid(current.source_win) then
     vim.api.nvim_set_current_win(current.source_win)
   end
+  if current.scope and current.scope.on_close then
+    current.scope.on_close()
+  end
 end
 
 local function render(s)
@@ -67,13 +91,20 @@ local function render(s)
 
   local search = input(s.search_buf)
   local replacement = input(s.replace_buf)
-  s.matches = matches_for(s.source_buf, search)
+  -- 検索語を書き換えたら、渡された位置ではなく通常のバッファ全体の検索に戻る
+  local scoped = s.scope and search ~= "" and search == s.scope.word
+  if scoped then
+    s.matches = scoped_matches(s.source_buf, s.scope.ranges(s.source_buf))
+  else
+    s.matches = matches_for(s.source_buf, search)
+  end
   if s.selected ~= 0 then
     s.selected = math.min(math.max(s.selected, 1), math.max(#s.matches, 1))
   end
 
   local lines = {
-    string.format("  %d 件一致  ·  現在のバッファ  ·  文字列として検索", #s.matches),
+    scoped and string.format("  %d 件一致  ·  %s", #s.matches, s.scope.label)
+      or string.format("  %d 件一致  ·  現在のバッファ  ·  文字列として検索", #s.matches),
     "  j/k 選択   y/Enter 置換   n スキップ   a 残り全部",
     "  l 置換して終了   u 元に戻す   s 新規検索   e/E 入力編集   q 閉じる",
     "",
@@ -263,16 +294,24 @@ local function new_input_buffer(value)
   return buf
 end
 
-function M.open()
+-- opts（省略可）:
+--   search / replace  入力欄の初期値
+--   scope = { word, ranges(buf) -> { {row, first, last}, ... }, label, on_close }
+--     検索語が word のあいだは ranges の位置だけを候補にする（変数名の変更などで使う）
+function M.open(opts)
+  opts = opts or {}
   close()
   local source_win = vim.api.nvim_get_current_win()
   local source_buf = vim.api.nvim_get_current_buf()
   local last_search = vim.fn.getreg("/")
-  local initial = vim.fn.escape(last_search, "\\.^$*[]~") == last_search and last_search or ""
+  local initial = opts.search or (vim.fn.escape(last_search, "\\.^$*[]~") == last_search and last_search or "")
   local width = math.min(110, vim.o.columns - 4)
   local height = math.min(22, vim.o.lines - vim.o.cmdheight - 10)
   if width < 34 or height < 5 then
     vim.notify("置換ポップアップを表示するには画面を広げてください", vim.log.levels.WARN)
+    if opts.scope and opts.scope.on_close then
+      opts.scope.on_close()
+    end
     return
   end
   local row = math.max(1, math.floor((vim.o.lines - height - 6) / 2))
@@ -295,7 +334,7 @@ function M.open()
   end
 
   local search_buf = new_input_buffer(initial)
-  local replace_buf = new_input_buffer("")
+  local replace_buf = new_input_buffer(opts.replace or "")
   local preview_buf = new_input_buffer("")
   local search_win = window(search_buf, 0, 1, " 検索語 ")
   local replace_win = window(replace_buf, 3, 1, " 置換語 ")
@@ -314,6 +353,7 @@ function M.open()
     selected = 1,
     matches = {},
     undo_history = {},
+    scope = opts.scope,
   }
   session = s
 
@@ -398,7 +438,12 @@ function M.open()
   end, { buffer = preview_buf, nowait = true })
 
   render(s)
-  edit(s, "search")
+  if opts.search and opts.replace then
+    -- 両方入っているときは、すぐ選べるようにプレビューから始める
+    vim.api.nvim_set_current_win(preview_win)
+  else
+    edit(s, "search")
+  end
 end
 
 return M

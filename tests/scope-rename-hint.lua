@@ -155,6 +155,40 @@ vim.api.nvim_win_set_cursor(0, { 1, 0 })
 keys("ciwbaz<Esc>")
 check(popup() == nil, "no parser, no hint")
 
+-- 9. s で置換ポップアップを開き、ひとつずつ選ぶ（スコープ外・フィールドは候補に出ない）
+reset({
+  "local function f(t, n)",
+  "  for i = 1, n do",
+  "    print(t[i], t.i, { i = i })",
+  "  end",
+  "  return i",
+  "end",
+})
+vim.api.nvim_win_set_cursor(0, { 2, 6 })
+keys("ciwidx<Esc>")
+keys("<Tab>s")
+local preview_win
+for _, w in ipairs(vim.api.nvim_list_wins()) do
+  local title = vim.api.nvim_win_get_config(w).title
+  if type(title) == "table" and title[1][1] == " 変更プレビュー " then
+    preview_win = w
+  end
+end
+check(preview_win ~= nil and vim.api.nvim_get_current_win() == preview_win, "s opens the replace popup focused on the preview")
+local preview = preview_win and vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(preview_win), 0, -1, false) or {}
+check(preview[1] and preview[1]:find("2 件一致", 1, true) and preview[1]:find("同じスコープ", 1, true),
+  "replace popup lists only the scoped uses: " .. vim.inspect(preview[1]))
+keys("ny")
+check(lines()[3] == "    print(t[i], t.i, { i = idx })", "n skips, y replaces one: " .. vim.inspect(lines()[3]))
+keys("u")
+check(lines()[3] == "    print(t[i], t.i, { i = i })", "u in the popup restores it")
+keys("ka")
+check(lines()[3] == "    print(t[idx], t.i, { i = idx })" and lines()[5] == "  return i",
+  "a replaces the rest of the scope only: " .. vim.inspect(lines()))
+keys("q")
+local scope_ns = vim.api.nvim_get_namespaces().scope_rename_hint
+check(#vim.api.nvim_buf_get_extmarks(buf, scope_ns, 0, -1, {}) == 0, "marks are cleaned up after closing")
+
 os.remove(state)
 if #failures > 0 then
   io.stderr:write(table.concat(failures, "\n") .. "\n")
