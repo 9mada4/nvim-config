@@ -5,7 +5,11 @@ vim.opt.number = true
 vim.opt.tabstop = 4
 vim.opt.shiftwidth = 4
 vim.opt.expandtab = true
-vim.opt.smartindent = true
+-- smartindent は使わない（autoindent は既定で ON）。
+-- smartindent が ON だと，# で始まる行（Python やシェルのコメントなど）が
+-- >> / << / Visual の < > でずらせなくなり，Insert で # を打つと行頭へ飛ぶため。
+-- 構文に合わせた自動インデントは indentexpr（Tree-sitter / filetype）に任せる。
+vim.opt.smartindent = false
 
 -- 検索設定
 vim.opt.ignorecase = true
