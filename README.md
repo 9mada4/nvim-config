@@ -337,6 +337,12 @@ nvim --clean --headless -l tests/commit-msg.lua
 nvim --clean --headless -i NONE -l tests/editing-pairs.lua
 ```
 
+`>>` `<<` と Visual の `<` `>` は `#` で始まるコメント行もずらせます（`smartindent` を OFF にしているため）。インデント設定を変えたあとは次のテストで確かめます。
+
+```zsh
+nvim --clean --headless -i NONE -l tests/indent-shift.lua
+```
+
 for のループ変数や関数の引数・`local` 変数の名前を打ち直すと、同じスコープに残っている古い名前もまとめて変えるか小さなポップアップで聞きます（`Tab` で選ぶ、`Esc` で閉じる）。メニューの `s` を選ぶと、`<Space>sr` と同じ置換ポップアップがその変数の位置だけを候補にして開き、ひとつずつ選んで変えられます。スコープは Tree-sitter の locals クエリ（nvim-treesitter 同梱）で調べるので、パーサーが入っている言語（Lua / Python / JavaScript / TypeScript など）だけが対象です。`1時間` `3時間` `今日は` オフにでき、`:RenameHint on` で再開します。nvim-treesitter を更新したあとは次のテストで確かめます。
 
 ```zsh
