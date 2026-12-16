@@ -2,6 +2,7 @@
 --   family["Ea|"]          → Ea_J_mol（ほかの場所の "Ea_J_mol" から）
 --   family["|"]            → [ の直後で引用符を開いた時点で一覧を出す（.get(" も同じ）
 --   require("config.cm|")  → config.cmp_footer_hint など
+--   open(p, encoding="|")  → utf-8 / utf-8-sig / cp932 など決まった値（Python の encoding= のとき）
 -- LSP は文字列の中ではほとんど候補を返さないので、その穴を埋める。
 -- 三連引用符（docstring など）・コメント・空白を含む文章の文字列の中では出さない。
 -- Markdown など文章のファイルでは ` の中（インラインコード）だけを対象にする。
@@ -25,6 +26,17 @@ local MAX_CANDIDATE_CHARS = 48
 M.keyword_pattern = [[\%(\w\|[-./]\|[^\x00-\x7f]\)*]]
 local CANDIDATE = "^[%w_%-%./\128-\255]+$"
 local IDENTIFIER = "[%a_][%w_]*"
+
+-- 引数名ごとに決まった値の候補。{ ファイルタイプ, 引数名, 値の一覧, 候補の横に出す説明 }
+-- 引用符の直前が「引数名=」のときだけ出す。値を足したいときはここに書く。
+local KNOWN_VALUES = {
+  {
+    filetype = "python",
+    argument = "encoding",
+    description = "文字コード",
+    values = { "utf-8", "utf-8-sig", "cp932", "shift_jis", "euc-jp", "utf-16", "latin-1", "ascii" },
+  },
+}
 
 ---@param filetype string
 ---@return table<string, boolean>
@@ -108,10 +120,24 @@ function M.context(before, filetype, commentstring)
   return { quote = last.quote, open = last.open, content = before:sub(last.open + 1) }
 end
 
----何も打っていなくても一覧を出してよい位置か（x[" や x.get(" の直後）。
-function M.wants_list_on_open(before, context)
+---引用符の直前が KNOWN_VALUES の「引数名=」なら、その値の一覧を返す。
+---@return table|nil
+function M.known_values(before, context, filetype)
   local head = before:sub(1, context.open - 1)
-  return head:match("%[%s*$") ~= nil or head:match("%.get%(%s*$") ~= nil
+  for _, spec in ipairs(KNOWN_VALUES) do
+    if spec.filetype == filetype and head:match("%f[%w_]" .. spec.argument .. "%s*=%s*$") then
+      return spec
+    end
+  end
+  return nil
+end
+
+---何も打っていなくても一覧を出してよい位置か（x[" や x.get(" や encoding=" の直後）。
+function M.wants_list_on_open(before, context, filetype)
+  local head = before:sub(1, context.open - 1)
+  return head:match("%[%s*$") ~= nil
+    or head:match("%.get%(%s*$") ~= nil
+    or M.known_values(before, context, filetype) ~= nil
 end
 
 local function char_count(text)
@@ -256,12 +282,10 @@ function source:complete(params, callback)
   end
 
   local typed = before:sub(params.offset)
-  if typed == "" and not M.wants_list_on_open(before, context) then
+  if typed == "" and not M.wants_list_on_open(before, context, filetype) then
     return callback({ items = {}, isIncomplete = false })
   end
 
-  local cursor = params.context.cursor
-  local strings, words = M.candidates(bufnr, cursor.row, cursor.col - 1)
   local items, seen = {}, {}
   local kinds = require("cmp").lsp.CompletionItemKind
   local function push(word, kind, group, description)
@@ -276,6 +300,17 @@ function source:complete(params, callback)
       }
     end
   end
+  -- encoding=" のように値が決まっている引数では、その値だけを出す（バッファの単語は混ぜない）
+  local known = M.known_values(before, context, filetype)
+  if known then
+    for index, value in ipairs(known.values) do
+      push(value, kinds.EnumMember, string.format("%02d", index), known.description)
+    end
+    return callback({ items = items, isIncomplete = false })
+  end
+
+  local cursor = params.context.cursor
+  local strings, words = M.candidates(bufnr, cursor.row, cursor.col - 1)
   for _, word in ipairs(strings) do
     push(word, kinds.Value, "0", "文字列")
   end

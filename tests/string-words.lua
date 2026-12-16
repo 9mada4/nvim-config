@@ -46,11 +46,14 @@ end
 -- 引用符を開いた直後に一覧を出す位置
 local function opens(before)
   local context = assert(words.context(before, "python", "# %s"))
-  return words.wants_list_on_open(before, context)
+  return words.wants_list_on_open(before, context, "python")
 end
 check(opens('family["') == true, 'list on open: x["')
 check(opens("d.get('") == true, "list on open: d.get('")
 check(opens('print("') == false, 'no list on open: print("')
+check(opens('pd.read_csv(p, encoding="') == true, 'list on open: encoding="')
+check(opens("open(p, encoding = '") == true, "list on open: encoding = '")
+check(opens('f(myencoding="') == false, 'no list on open: myencoding="')
 
 -- 候補の集め方
 vim.cmd("enew!")
@@ -160,6 +163,12 @@ check(not r.visible, "nothing in sentence-like strings, got " .. vim.inspect(r.l
 
 r = type_in("python", python, '; print("<Open>')
 check(not r.visible, "no list right after an ordinary opening quote")
+
+r = type_in("python", { "import pandas as pd", "df = pd.read_csv(p, " }, 'encoding="<Open>')
+check(r.visible and r.labels[1] == "utf-8" and vim.tbl_contains(r.labels, "cp932"), 'encoding=" lists encodings, got ' .. vim.inspect(r.labels))
+
+r = type_in("python", { "f = open(p, " }, 'encoding="utf<Open>')
+check(r.visible and r.labels[1] == "utf-8" and vim.tbl_contains(r.labels, "utf-8-sig"), 'encoding="utf → utf-8 first, got ' .. vim.inspect(r.labels))
 
 if #failures > 0 then
   io.stderr:write(table.concat(failures, "\n") .. "\n")
