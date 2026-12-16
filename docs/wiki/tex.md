@@ -47,7 +47,7 @@ Windows は README に TeX の導入手順がまだない。TeX Live を入れ�
 
 `.tex` を保存すると、ルートファイルを latexmk でビルドする。
 
-- 保存時のビルドでは PDF を開かない (2026-11 に変更)。開きたいときは `Spc mf` か `:TexBuild`。
+- 保存時のビルドのあと PDF を開くかは `Spc to` で切り替える。初期は開かない (下記)。
 - PDF はルートファイルと同じフォルダに `ルート名.pdf` で出る。
 - 成功すると `updated ○○.pdf` と通知が出る。
 - ビルド中にもう一度保存したら、今のビルドが終わったあとにもう 1 回だけビルドする。
@@ -58,18 +58,18 @@ Windows は README に TeX の導入手順がまだない。TeX Live を入れ�
 | --- | --- | --- |
 | `:TexBuild` | なし | ビルドして、成功したら PDF を開く |
 | `:TexBuildNoOpen` | なし | ビルドだけして PDF は開かない (AI エージェントにビルドさせるときはこちら) |
-| `:TexOpenPdf` | `Spc mf` | ビルドせずに今ある PDF を開く。PDF がなければ `PDF not found` |
-| `:TexClean` | `Spc mc` | 中間ファイルを消す (下記) |
+| `:TexOpenPdf` | `Spc tf` | ビルドせずに今ある PDF を開く。PDF がなければ `PDF not found` |
+| `:TexClean` | `Spc tc` | 中間ファイルを消す (下記) |
+| `:TexAutoOpenToggle` | `Spc to` | 保存時のビルドのあと PDF を開くかを切り替える (下記) |
 
 PDF は OS の既定アプリで開く (`vim.ui.open`。macOS は `open`、Windows は `start`)。Skim や SumatraPDF を既定にしておけば、PDF を開いたまま再ビルドしても表示が更新される。
 
 ### PDF を自動で開くかの切り替え
 
-切り替えのトグル (オプションやキー) は今はない。開くかどうかはコマンドで選ぶ。
+`Spc to` (`:TexAutoOpenToggle`) で、保存時のビルドが成功したあと PDF を開くかを切り替える。押すたびに `auto open PDF after build: ON` / `OFF` と通知が出る。
 
-- 保存時: 常に開かない
-- `:TexBuild`: 開く
-- `:TexBuildNoOpen`: 開かない
+- 初期は OFF。設定は保存しないので、Neovim を起動し直すと OFF に戻る。
+- 切り替わるのは保存時のビルドだけ。`:TexBuild` は常に開き、`:TexBuildNoOpen` は常に開かない。
 
 ### ビルドの中身
 
@@ -95,7 +95,7 @@ latexmk に `-norc` を付けて、`~/.latexmkrc` やプロジェクトの `late
 
 ### 中間ファイルのせいでビルドが通らないとき
 
-前回の失敗で壊れた `.aux` などが残っていると、直したあとも失敗し続けることがある。`Spc mc` (`:TexClean`) で消してから保存し直す。
+前回の失敗で壊れた `.aux` などが残っていると、直したあとも失敗し続けることがある。`Spc tc` (`:TexClean`) で消してから保存し直す。
 
 消すのはルートファイルと同じ名前の次の拡張子と、同じフォルダの bibunits / minted の生成物。`.tex` と `.pdf` は消さない。
 
@@ -150,7 +150,7 @@ TeX のバッファでは補完の候補元が `tex_commands` (自前)、`buffer
 | --- | --- |
 | 保存してもビルドされない | ルートファイルが見つかっていない。マジックコメントを書くか、本体を `honshi.tex` にする |
 | `Missing TeX command(s) on PATH` | TeX が入っていないか、Neovim から PATH が見えていない。ターミナルで `which latexmk` を確認する |
-| 直したのにエラーが消えない | 中間ファイルが壊れている。`Spc mc` で消してから保存 |
-| PDF が開かない | 保存時のビルドは開かない仕様。`Spc mf` か `:TexBuild` を使う |
+| 直したのにエラーが消えない | 中間ファイルが壊れている。`Spc tc` で消してから保存 |
+| 保存しても PDF が開かない | 自動で開くのが OFF (初期値)。`Spc to` で ON にするか、`Spc tf` で開く |
 | `PDF not found` | まだ一度もビルドが成功していない。quickfix のエラーを確認する |
 | 文献が `?` になる | `\bibliography{}` のパスや `.bib` のキーを確認する。BibTeX は自動で回るので、保存し直すだけでよい |
