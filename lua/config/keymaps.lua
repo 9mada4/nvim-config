@@ -134,11 +134,14 @@ vim.keymap.set("n", "<leader>mb", function()
   vim.ui.open(preview_file)
 end, { desc = "Image: browser preview" })
 
--- LaTeXプロジェクトのPDFを既定のアプリで開く
-vim.keymap.set("n", "<leader>mf", "<cmd>TexOpenPdf<CR>", { desc = "LaTeX: open PDF" })
+-- LaTeXプロジェクトのPDFを既定のアプリで開く Spc tf
+vim.keymap.set("n", "<leader>tf", "<cmd>TexOpenPdf<CR>", { desc = "LaTeX: open PDF" })
 
--- LaTeXプロジェクトの途中生成物を削除
-vim.keymap.set("n", "<leader>mc", "<cmd>TexClean<CR>", { desc = "LaTeX: clean intermediate files" })
+-- LaTeXプロジェクトの途中生成物を削除 Spc tc
+vim.keymap.set("n", "<leader>tc", "<cmd>TexClean<CR>", { desc = "LaTeX: clean intermediate files" })
+
+-- 保存時ビルド後に PDF を自動で開くかを切り替え Spc to
+vim.keymap.set("n", "<leader>to", "<cmd>TexAutoOpenToggle<CR>", { desc = "LaTeX: toggle auto open PDF" })
 
 -- Git diff をポップアップ表示 Spc gd
 vim.keymap.set("n", "<leader>gd", function()

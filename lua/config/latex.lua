@@ -7,6 +7,9 @@ local running = {}
 local pending = {}
 local pending_open_pdf = {}
 
+-- 保存時の自動ビルド後に PDF を開くか (Spc to / :TexAutoOpenToggle で切り替え)
+local auto_open_pdf = false
+
 local function read_first_lines(bufnr, count)
   local line_count = vim.api.nvim_buf_line_count(bufnr)
   local last = math.min(line_count, count)
@@ -291,7 +294,7 @@ vim.api.nvim_create_autocmd("BufWritePost", {
   callback = function(args)
     local root_file = find_tex_root(args.buf)
     if root_file then
-      build_tex(root_file, { open_pdf = false })
+      build_tex(root_file, { open_pdf = auto_open_pdf })
     end
   end,
 })
@@ -336,3 +339,10 @@ vim.api.nvim_create_user_command("TexOpenPdf", function()
 
   open_pdf_for_root(root_file)
 end, { desc = "Open the current LaTeX project's PDF" })
+
+vim.api.nvim_create_user_command("TexAutoOpenToggle", function()
+  auto_open_pdf = not auto_open_pdf
+  vim.notify("auto open PDF after build: " .. (auto_open_pdf and "ON" or "OFF"), vim.log.levels.INFO, {
+    title = "LaTeX",
+  })
+end, { desc = "Toggle opening the PDF after the save-time LaTeX build" })

@@ -14,11 +14,12 @@
             + mi  環境で開く      Ctrl+r  redo
             + mb  ブラウザで開く    v選択→gc  ｺﾒﾝﾄ
             + mv  md外部プレビュー
-            + mf  TeX PDFを開く
-            + mc  TeX途中生成物を削除
        macOS Insert: ⌘Z undo / ⌘⇧Z redo（Insertを継続）
        macOS ⌘V: ターミナル標準の貼り付け
        ※ ⌘Z/⌘⇧Zはターミナル側からNeovimへキーを送信する設定が必要
+       TeX   Spc + tf  PDFを開く
+             Spc + tc  途中生成物を削除
+             Spc + to  保存後PDF自動オープン ON/OFF（初期はOFF）
        CSV   Spc + cv  表表示ON/OFF（初期はOFF）
              Tab/Shift-Tab/Enter  セル移動（表表示ON時）
 
