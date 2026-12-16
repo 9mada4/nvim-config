@@ -34,7 +34,7 @@ local KNOWN_VALUES = {
     filetype = "python",
     argument = "encoding",
     description = "文字コード",
-    values = { "utf-8", "utf-8-sig", "cp932", "shift_jis", "euc-jp", "utf-16", "latin-1", "ascii" },
+    values = { "utf-8", "steps-post", "utf-8-sig", "cp932", "shift_jis", "euc-jp", "utf-16", "latin-1", "ascii" },
   },
 }
 
