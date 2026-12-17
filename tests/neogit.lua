@@ -137,6 +137,7 @@ local ok, failure = xpcall(function()
     local marks = vim.api.nvim_buf_get_extmarks(status_buf,
       vim.api.nvim_create_namespace("nvim-config-neogit-hints"), 0, -1, { details = true })
     local lines = {}
+    if not marks[1] then return lines end
     for _, chunks in ipairs(marks[1][4].virt_lines) do
       local text = {}
       for _, chunk in ipairs(chunks) do text[#text + 1] = chunk[1] end
@@ -177,6 +178,89 @@ local ok, failure = xpcall(function()
   config.mappings.popup["<leader>p"] = nil
   config.mappings.popup.p = "PullPopup"
   require("config.neogit").update_hints(status_buf)
+
+  -- コンフリクト中は3行目に手順と「最新」のハッシュを出し、解消したら消す。
+  -- NeogitStatusRefreshed（autocmd）経由で更新されることも確かめる。
+  local function refresh_status()
+    -- Neogit の C-r（RefreshBuffer）と同じ更新をかける。
+    key(status_buf, "<C-R>")
+  end
+  local function hints_become(count, message)
+    refresh_status()
+    wait(function() return #hints() == count end, message .. ": " .. vim.inspect(hints()))
+  end
+  local function raw(args)
+    local argv = { "git", "-C", temporary, "-c", "core.editor=true" }
+    vim.list_extend(argv, args)
+    return vim.system(argv, { text = true }):wait()
+  end
+  local base_branch = git({ "branch", "--show-current" })
+  git({ "checkout", "-qb", "topic" })
+  write("honshi.tex", "mine"); write("honshi.pdf", "mine")
+  git({ "add", "." }); git({ "commit", "-qm", "mine" })
+  local mine = git({ "rev-parse", "--short", "HEAD" })
+  git({ "checkout", "-q", base_branch })
+  write("honshi.tex", "theirs"); write("honshi.pdf", "theirs")
+  git({ "add", "." }); git({ "commit", "-qm", "theirs" })
+  local theirs = git({ "rev-parse", "--short", "HEAD" })
+  git({ "checkout", "-q", "topic" })
+  check(raw({ "rebase", base_branch }).code ~= 0, "rebase stops on a conflict")
+  hints_become(3, "conflict adds a third hint row")
+  check(hints()[1] == "Tab Diff | s Stage | u Unstage | c Commit | x Discard", "first hint unchanged during conflict")
+  check(hints()[3] == "Conflict! honshi.pdf, honshi.texのいずれかを選択してTab→Diffで確認、Enter→編集してください。最新は"
+    .. mine .. "です。", "conflict hint lists files and the commit being applied: " .. hints()[3])
+  local marks = vim.api.nvim_buf_get_extmarks(status_buf,
+    vim.api.nvim_create_namespace("nvim-config-neogit-hints"), 0, -1, { details = true })
+  local row3 = marks[1][4].virt_lines[3]
+  check(row3[1][2] == "NeogitHintConflict" and row3[3][2] == "NeogitHintConflictFile"
+    and row3[#row3 - 1][2] == "NeogitHintConflictHash", "conflict hint uses warning/key highlight groups")
+  vim.cmd("normal! gg")
+  vim.api.nvim_exec_autocmds({ "WinScrolled", "CursorMoved" }, { buffer = status_buf })
+  check(integration.hint_rows == 3 and vim.fn.winsaveview().topfill == 3, "all three hint rows are visible")
+  -- 文言の手順が成り立つか: Tab で差分がその場に開き、Enter でファイルが開く。
+  local tex_row
+  for row, text in ipairs(vim.api.nvim_buf_get_lines(status_buf, 0, -1, false)) do
+    if text:find("honshi.tex", 1, true) then tex_row = row break end
+  end
+  check(tex_row, "conflicted file is listed in the status buffer: " .. vim.inspect(vim.api.nvim_buf_get_lines(status_buf, 0, 12, false)))
+  vim.api.nvim_win_set_cursor(0, { tex_row, 0 })
+  local before = vim.api.nvim_buf_line_count(status_buf)
+  key(status_buf, "<Tab>")
+  wait(function() return vim.api.nvim_buf_line_count(status_buf) > before end, "Tab shows the conflict diff inline")
+  check(table.concat(vim.api.nvim_buf_get_lines(status_buf, 0, -1, false), "\n"):find("<<<<<<<", 1, true),
+    "inline diff contains conflict markers")
+  vim.api.nvim_win_set_cursor(0, { tex_row, 0 })
+  key(status_buf, "<CR>")
+  wait(function() return vim.api.nvim_buf_get_name(0):find("honshi.tex$") end, "Enter opens the conflicted file")
+  -- Neogit は Enter（GoToFile）で Status を閉じるので、編集後は開き直す。
+  check(not vim.api.nvim_buf_is_valid(status_buf) or not buffer("NeogitStatus"), "Enter closes the status buffer")
+  vim.cmd("silent! bwipeout!")
+  status_buf = status()
+  wait(function() return #hints() == 3 end, "reopened status shows the conflict hint again")
+  -- 1件だけ解消すると、残りの1件だけを「を選択して」で出す。
+  write("honshi.pdf", "resolved"); git({ "add", "honshi.pdf" })
+  refresh_status()
+  wait(function()
+    return (hints()[3] or ""):find("Conflict! honshi.texを選択して", 1, true) ~= nil
+  end, "single conflict uses the singular wording")
+  -- 全部解消すると3行目が消え、topfill も2に戻る。
+  write("honshi.tex", "resolved"); git({ "add", "honshi.tex" })
+  hints_become(2, "resolving every conflict removes the third row")
+  vim.cmd("normal! gg")
+  vim.api.nvim_exec_autocmds({ "WinScrolled", "CursorMoved" }, { buffer = status_buf })
+  check(integration.hint_rows == 2 and vim.fn.winsaveview().topfill == 2, "topfill returns to two rows")
+  git({ "rebase", "--abort" })
+  -- merge / cherry-pick はそれぞれ MERGE_HEAD / CHERRY_PICK_HEAD を「最新」にする。
+  check(raw({ "merge", base_branch }).code ~= 0, "merge stops on a conflict")
+  hints_become(3, "merge conflict adds the third row")
+  check(hints()[3]:find("最新は" .. theirs .. "です。", 1, true), "merge uses MERGE_HEAD: " .. hints()[3])
+  git({ "merge", "--abort" })
+  check(raw({ "cherry-pick", base_branch }).code ~= 0, "cherry-pick stops on a conflict")
+  hints_become(3, "cherry-pick conflict adds the third row")
+  check(hints()[3]:find("最新は" .. theirs .. "です。", 1, true), "cherry-pick uses CHERRY_PICK_HEAD: " .. hints()[3])
+  git({ "cherry-pick", "--abort" })
+  hints_become(2, "aborting restores the normal two rows")
+
 
   for lhs, ft in pairs({ p = "NeogitPullPopup", P = "NeogitPushPopup", Z = "NeogitStashPopup" }) do
     vim.api.nvim_set_current_buf(status_buf)
@@ -356,6 +440,7 @@ local ok, failure = xpcall(function()
   check(vim.deep_equal(vim.fn.readfile(quit_path), { "test: 件名", "# comment only" }),
     "comment on line 2 is left untouched")
   vim.api.nvim_buf_delete(quit_buf, { force = true })
+
   wait(function()
     local refresh = require("neogit.lib.git").repo._refresh_task
     return not refresh or refresh:done()

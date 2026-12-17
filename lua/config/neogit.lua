@@ -1,6 +1,7 @@
 local M = {}
 local active_commits = {}
 local hint_namespace = vim.api.nvim_create_namespace("nvim-config-neogit-hints")
+-- ヒントの行数。コンフリクト中は3行目が増えるので、update_hints が #lines に合わせて更新する。
 M.hint_rows = 2
 
 -- Popup actions already run in Neogit's async context. Reject index changes
@@ -62,6 +63,62 @@ function M.commit(mode)
   end
 end
 
+-- コンフリクト中の状態を返す。rebase / merge / cherry-pick 中で unmerged があるときだけ値を返す。
+-- files: unmerged のファイル名（ソート済み）、oid: 今適用しようとしているコミットの短縮ハッシュ。
+function M.conflict_state()
+  local ok, repo = pcall(function()
+    return require("neogit.lib.git.repository").instance()
+  end)
+  if not ok or not repo or repo.worktree_root == "" then
+    return nil
+  end
+  local function read(...)
+    local f = io.open(vim.fs.joinpath(repo.worktree_git_dir, ...), "r")
+    if not f then
+      return nil
+    end
+    local text = f:read("*l")
+    f:close()
+    return text and text:match("^%s*(%x+)")
+  end
+  -- 「最新」のコミット。rebase は REBASE_HEAD を最優先にする。
+  -- REBASE_HEAD は rebase-merge / rebase-apply のどちらの方式でも、コンフリクトで止まったときに git が書く。
+  -- stopped-sha は rebase-merge にしか無く、Neogit の Rebasing の現在行（done の最終行）は最後の手段。
+  local oid = read("REBASE_HEAD") or read("rebase-merge", "stopped-sha")
+  local rebase = repo.state.rebase
+  if not oid and rebase.status ~= "none" and rebase.current then
+    oid = rebase.items[rebase.current].oid
+  end
+  oid = oid or read("MERGE_HEAD") or read("CHERRY_PICK_HEAD")
+  -- どの操作の途中でもなければ、通常時に git を呼ばずに終わる。
+  if not oid then
+    return nil
+  end
+
+  local root = repo.worktree_root
+  local status = require("neogit.lib.git.status")
+  local files = {}
+  for _, item in ipairs(repo.state.unstaged.items or {}) do
+    if status.is_unmerged(item.mode) then
+      files[#files + 1] = item.name
+    end
+  end
+  -- Neogit の状態から取れないとき（初回更新前など）は git に直接聞く。
+  if #files == 0 then
+    local result = vim.system({ "git", "diff", "--name-only", "--diff-filter=U" }, { cwd = root, text = true }):wait()
+    if result.code == 0 then
+      files = vim.split(vim.trim(result.stdout or ""), "\n", { trimempty = true })
+    end
+  end
+  if #files == 0 then
+    return nil
+  end
+  table.sort(files)
+  -- 短縮の長さは git の設定（core.abbrev）に合わせる。
+  local result = vim.system({ "git", "rev-parse", "--short", oid }, { cwd = root, text = true }):wait()
+  return { files = files, oid = result.code == 0 and vim.trim(result.stdout) or oid:sub(1, 7) }
+end
+
 -- Neogit exposes disable_hint, but no builder for the status hint. Virtual
 -- lines use only Neovim APIs and leave Neogit's buffer rows/selection intact.
 function M.update_hints(buf)
@@ -98,6 +155,16 @@ function M.update_hints(buf)
     end
     return chunks
   end
+  local function key_of(set, action)
+    local keys = {}
+    for key, value in pairs(mappings[set]) do
+      if value == action then
+        keys[#keys + 1] = key:gsub("<[Tt][Aa][Bb]>", "Tab"):gsub("<[Cc][Rr]>", "Enter")
+      end
+    end
+    table.sort(keys)
+    return keys[1] or "<unmapped>"
+  end
   local lines = {
     line({
       { "status", "Toggle", "Diff" },
@@ -114,6 +181,31 @@ function M.update_hints(buf)
       { "status", "Close", "Close" },
     }),
   }
+  -- rebase / merge / cherry-pick でコンフリクトしている間だけ、3行目に手順を出す。
+  -- Enter（GoToFile）でファイルを開いて解消する。diffview は入れていないので、
+  -- 差分の確認は Neogit の Tab（Toggle）でその場に展開する。
+  local conflict = M.conflict_state()
+  if conflict then
+    vim.api.nvim_set_hl(0, "NeogitHintConflict", { link = "DiagnosticWarn", default = true })
+    vim.api.nvim_set_hl(0, "NeogitHintConflictFile", { link = "NeogitPopupActionKey", default = true })
+    vim.api.nvim_set_hl(0, "NeogitHintConflictHash", { link = "NeogitPopupActionKey", default = true })
+    local text = "NeogitSubtleText"
+    local chunks = { { "Conflict!", "NeogitHintConflict" }, { " ", text } }
+    for i, file in ipairs(conflict.files) do
+      if i > 1 then
+        chunks[#chunks + 1] = { ", ", text }
+      end
+      chunks[#chunks + 1] = { file, "NeogitHintConflictFile" }
+    end
+    chunks[#chunks + 1] = {
+      string.format("%sを選択して%s→Diffで確認、%s→編集してください。",
+        #conflict.files > 1 and "のいずれか" or "", key_of("status", "Toggle"), key_of("status", "GoToFile")),
+      text,
+    }
+    vim.list_extend(chunks, { { "最新は", text }, { conflict.oid, "NeogitHintConflictHash" }, { "です。", text } })
+    lines[#lines + 1] = chunks
+  end
+  M.hint_rows = #lines
   vim.api.nvim_buf_set_extmark(buf, hint_namespace, 0, 0, {
     id = 1,
     right_gravity = false,
@@ -123,7 +215,8 @@ function M.update_hints(buf)
   for _, win in ipairs(vim.fn.win_findbuf(buf)) do
     vim.api.nvim_win_call(win, function()
       local view = vim.fn.winsaveview()
-      if view.topline == 1 then
+      -- 行数が減ったときも余分な filler を残さないよう、常に #lines に合わせる。
+      if view.topline == 1 and view.topfill ~= #lines then
         view.topfill = #lines
         vim.fn.winrestview(view)
       end

@@ -146,6 +146,10 @@ return {
                     hl["NeogitHint" .. label] = { fg = color }
                     hl["NeogitHint" .. label .. "Key"] = { fg = color, bold = true }
                 end
+                -- コンフリクト中の3行目（config/neogit.lua）。Conflict! は警告色、ファイル名とハッシュは太字
+                hl.NeogitHintConflict = { fg = ng.yellow, bold = true }
+                hl.NeogitHintConflictFile = { fg = ng.cyan, bold = true }
+                hl.NeogitHintConflictHash = { fg = ng.purple, bold = true }
                 hl.NeogitObjectId = { fg = ng.purple } -- コミットのハッシュ
                 hl.NeogitBranch = { fg = ng.green, bold = true }
                 hl.NeogitBranchHead = { fg = ng.green, bold = true, underline = true }
