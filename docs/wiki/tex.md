@@ -8,6 +8,7 @@
 | 補完 (コマンド、環境、ラベル、文献、ファイルパス) | `lua/config/cmp_tex_commands.lua` |
 | 補完ソースの登録 | `lua/plugins/coding/cmp.lua` |
 | `{` の自動ペア | `lua/plugins/editor/autopairs.lua` |
+| ℃ の書き方のヒント | `lua/config/tex_celsius_hint.lua` |
 | キーマップ | `lua/config/keymaps.lua` |
 
 ## 必要なもの
@@ -143,6 +144,22 @@ TeX のバッファでは補完の候補元が `tex_commands` (自前)、`buffer
 - `{` を打って `}` が自動で入った直後に、ラベル、文献、ファイルの候補が自動で出る。
 - ラベルと文献キーは、ルートファイルから `\input` / `\include` をたどってプロジェクト全体から集める。ルートが見つからないときは今のファイルだけを見る。
 - ラベルや文献を補完している間は、`buffer` (開いているファイルの単語) の候補は出さない。
+
+## ℃ の書き方のヒント
+
+`℃` や `\circleC` を直接書くと、`siunitx なら \SI{550}{\celsius} にすると表記が揃います` というヒントが出る。LSP の警告と同じ診断 (HINT) なので、行末の文字・左端の印・下線で見える。本文は自動では書き換えない。
+
+- 対象: `℃`、`\circleC`、`\textcelsius`、`°C` (`˚C` `ºC` も)、`^\circ C` `^{\circ}\mathrm{C}`、`\degree C`、`\textdegree C`。数値の直後の `\celsius` も対象。
+- 直前の数値 (`-20`、`25.5`、`550 \pm 5` など) は `\SI{…}` の中に入れて勧める。数値がない所 (`温度 [℃]` など) では `\si{\celsius}` を勧める。
+- `\SI{550}{℃}` のように単位の引数へ直接書くと `\celsius` を勧める。
+- `%` 以降のコメントは見ない。表示の更新は、開いたときと挿入モードを抜けたとき。
+- `\SI` を使うにはプリアンブルに `\usepackage{siunitx}` が必要。siunitx v3 では `\qty{550}{\celsius}` とも書ける。
+
+確認は次のテストで行う。
+
+```
+nvim --clean --headless -i NONE -l tests/tex-celsius-hint.lua
+```
 
 ## よくあるトラブル
 
