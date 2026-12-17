@@ -147,7 +147,8 @@ local ok, failure = xpcall(function()
   end
   check(hints()[1] == "Tab Diff | s Stage | u Unstage | c Commit | x Discard", "first hint matches keys: " .. vim.inspect(hints()))
   check(hints()[2] == "p Pull | P Push | Z Stash | ? Help | q Close", "second hint matches keys")
-  check(vim.fn.winsaveview().topfill == 2, "both virtual hint rows are visible above the first buffer row")
+  check(hints()[3] == "ハンク単位: Tab で差分を開く → { } で移動 → s／u（V で選ぶと行だけ）", "hunk hint matches keys: " .. hints()[3])
+  check(vim.fn.winsaveview().topfill == 3, "all virtual hint rows are visible above the first buffer row")
   wait(function() return vim.api.nvim_buf_line_count(status_buf) > vim.api.nvim_win_get_height(0) end,
     "status lists enough files to scroll")
   vim.cmd("normal! G")
@@ -155,11 +156,11 @@ local ok, failure = xpcall(function()
   check(vim.fn.winsaveview().topline > 1, "status scrolls past the hints")
   vim.cmd("normal! gg")
   vim.api.nvim_exec_autocmds({ "WinScrolled", "CursorMoved" }, { buffer = status_buf })
-  check(vim.fn.winsaveview().topfill == 2, "hints return after scrolling back to top")
+  check(vim.fn.winsaveview().topfill == 3, "hints return after scrolling back to top")
   if #vim.api.nvim_list_uis() > 0 then
     vim.cmd.redraw()
     local screen = {}
-    for row = 1, 5 do
+    for row = 1, 6 do
       local text = {}
       for col = 1, vim.o.columns do text[#text + 1] = vim.fn.screenstring(row, col) end
       screen[#screen + 1] = table.concat(text)
@@ -179,7 +180,7 @@ local ok, failure = xpcall(function()
   config.mappings.popup.p = "PullPopup"
   require("config.neogit").update_hints(status_buf)
 
-  -- コンフリクト中は3行目に手順と「最新」のハッシュを出し、解消したら消す。
+  -- コンフリクト中は4行目に手順と「最新」のハッシュを出し、解消したら消す。
   -- NeogitStatusRefreshed（autocmd）経由で更新されることも確かめる。
   local function refresh_status()
     -- Neogit の C-r（RefreshBuffer）と同じ更新をかける。
@@ -205,18 +206,18 @@ local ok, failure = xpcall(function()
   local theirs = git({ "rev-parse", "--short", "HEAD" })
   git({ "checkout", "-q", "topic" })
   check(raw({ "rebase", base_branch }).code ~= 0, "rebase stops on a conflict")
-  hints_become(3, "conflict adds a third hint row")
+  hints_become(4, "conflict adds a fourth hint row")
   check(hints()[1] == "Tab Diff | s Stage | u Unstage | c Commit | x Discard", "first hint unchanged during conflict")
-  check(hints()[3] == "Conflict! honshi.pdf, honshi.texのいずれかを選択してTab→Diffで確認、Enter→編集してください。最新は"
-    .. mine .. "です。", "conflict hint lists files and the commit being applied: " .. hints()[3])
+  check(hints()[4] == "Conflict! honshi.pdf, honshi.texのいずれかを選択してTab→Diffで確認、Enter→編集してください。最新は"
+    .. mine .. "です。", "conflict hint lists files and the commit being applied: " .. hints()[4])
   local marks = vim.api.nvim_buf_get_extmarks(status_buf,
     vim.api.nvim_create_namespace("nvim-config-neogit-hints"), 0, -1, { details = true })
-  local row3 = marks[1][4].virt_lines[3]
+  local row3 = marks[1][4].virt_lines[4]
   check(row3[1][2] == "NeogitHintConflict" and row3[3][2] == "NeogitHintConflictFile"
     and row3[#row3 - 1][2] == "NeogitHintConflictHash", "conflict hint uses warning/key highlight groups")
   vim.cmd("normal! gg")
   vim.api.nvim_exec_autocmds({ "WinScrolled", "CursorMoved" }, { buffer = status_buf })
-  check(integration.hint_rows == 3 and vim.fn.winsaveview().topfill == 3, "all three hint rows are visible")
+  check(integration.hint_rows == 4 and vim.fn.winsaveview().topfill == 4, "all four hint rows are visible")
   -- 文言の手順が成り立つか: Tab で差分がその場に開き、Enter でファイルが開く。
   local tex_row
   for row, text in ipairs(vim.api.nvim_buf_get_lines(status_buf, 0, -1, false)) do
@@ -236,30 +237,30 @@ local ok, failure = xpcall(function()
   check(not vim.api.nvim_buf_is_valid(status_buf) or not buffer("NeogitStatus"), "Enter closes the status buffer")
   vim.cmd("silent! bwipeout!")
   status_buf = status()
-  wait(function() return #hints() == 3 end, "reopened status shows the conflict hint again")
+  wait(function() return #hints() == 4 end, "reopened status shows the conflict hint again")
   -- 1件だけ解消すると、残りの1件だけを「を選択して」で出す。
   write("honshi.pdf", "resolved"); git({ "add", "honshi.pdf" })
   refresh_status()
   wait(function()
-    return (hints()[3] or ""):find("Conflict! honshi.texを選択して", 1, true) ~= nil
+    return (hints()[4] or ""):find("Conflict! honshi.texを選択して", 1, true) ~= nil
   end, "single conflict uses the singular wording")
-  -- 全部解消すると3行目が消え、topfill も2に戻る。
+  -- 全部解消すると3行目が消え、topfill も3に戻る。
   write("honshi.tex", "resolved"); git({ "add", "honshi.tex" })
-  hints_become(2, "resolving every conflict removes the third row")
+  hints_become(3, "resolving every conflict removes the conflict row")
   vim.cmd("normal! gg")
   vim.api.nvim_exec_autocmds({ "WinScrolled", "CursorMoved" }, { buffer = status_buf })
-  check(integration.hint_rows == 2 and vim.fn.winsaveview().topfill == 2, "topfill returns to two rows")
+  check(integration.hint_rows == 3 and vim.fn.winsaveview().topfill == 3, "topfill returns to three rows")
   git({ "rebase", "--abort" })
   -- merge / cherry-pick はそれぞれ MERGE_HEAD / CHERRY_PICK_HEAD を「最新」にする。
   check(raw({ "merge", base_branch }).code ~= 0, "merge stops on a conflict")
-  hints_become(3, "merge conflict adds the third row")
-  check(hints()[3]:find("最新は" .. theirs .. "です。", 1, true), "merge uses MERGE_HEAD: " .. hints()[3])
+  hints_become(4, "merge conflict adds the fourth row")
+  check(hints()[4]:find("最新は" .. theirs .. "です。", 1, true), "merge uses MERGE_HEAD: " .. hints()[4])
   git({ "merge", "--abort" })
   check(raw({ "cherry-pick", base_branch }).code ~= 0, "cherry-pick stops on a conflict")
-  hints_become(3, "cherry-pick conflict adds the third row")
-  check(hints()[3]:find("最新は" .. theirs .. "です。", 1, true), "cherry-pick uses CHERRY_PICK_HEAD: " .. hints()[3])
+  hints_become(4, "cherry-pick conflict adds the fourth row")
+  check(hints()[4]:find("最新は" .. theirs .. "です。", 1, true), "cherry-pick uses CHERRY_PICK_HEAD: " .. hints()[4])
   git({ "cherry-pick", "--abort" })
-  hints_become(2, "aborting restores the normal two rows")
+  hints_become(3, "aborting restores the normal three rows")
 
 
   for lhs, ft in pairs({ p = "NeogitPullPopup", P = "NeogitPushPopup", Z = "NeogitStashPopup" }) do
