@@ -8,7 +8,7 @@ local pending = {}
 local pending_open_pdf = {}
 
 -- 保存時の自動ビルド後に PDF を開くか (Spc to / :TexAutoOpenToggle で切り替え)
-local auto_open_pdf = false
+local auto_open_pdf = true
 
 local function read_first_lines(bufnr, count)
   local line_count = vim.api.nvim_buf_line_count(bufnr)
