@@ -1,8 +1,8 @@
 local M = {}
 local active_commits = {}
 local hint_namespace = vim.api.nvim_create_namespace("nvim-config-neogit-hints")
--- ヒントの行数。コンフリクト中は4行目が増えるので、update_hints が #lines に合わせて更新する。
-M.hint_rows = 3
+-- ヒントの行数。コンフリクト中は3行目が増えるので、update_hints が #lines に合わせて更新する。
+M.hint_rows = 2
 
 -- Popup actions already run in Neogit's async context. Reject index changes
 -- during generation, and always ask Git to open Neogit's normal editor (-e).
@@ -165,21 +165,6 @@ function M.update_hints(buf)
     table.sort(keys)
     return keys[1] or "<unmapped>"
   end
-  -- 3行目は lazygit のハンク選択にあたる操作の案内。Neogit 標準の機能で、キーは設定に合わせる。
-  local function hunk_line()
-    local function key(action)
-      return { key_of("status", action), "NeogitPopupActionKey" }
-    end
-    local function text(value)
-      return { value, "NeogitSubtleText" }
-    end
-    return {
-      text("ハンク単位: "), key("Toggle"), text(" で差分を開く → "),
-      key("GoToPreviousHunkHeader"), text(" "), key("GoToNextHunkHeader"), text(" で移動 → "),
-      key("Stage"), text("／"), key("Unstage"), text("（"),
-      { "V", "NeogitPopupActionKey" }, text(" で選ぶと行だけ）"),
-    }
-  end
   local lines = {
     line({
       { "status", "Toggle", "Diff" },
@@ -195,9 +180,8 @@ function M.update_hints(buf)
       { "popup", "HelpPopup", "Help" },
       { "status", "Close", "Close" },
     }),
-    hunk_line(),
   }
-  -- rebase / merge / cherry-pick でコンフリクトしている間だけ、4行目に手順を出す。
+  -- rebase / merge / cherry-pick でコンフリクトしている間だけ、3行目に手順を出す。
   -- Enter（GoToFile）でファイルを開いて解消する。diffview は入れていないので、
   -- 差分の確認は Neogit の Tab（Toggle）でその場に展開する。
   local conflict = M.conflict_state()
