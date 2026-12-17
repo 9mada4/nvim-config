@@ -30,6 +30,7 @@ return {
   },
   config = function(_, opts)
     require("neogit").setup(opts)
+    require("config.neogit_confirm").setup()
     require("config.neogit").setup_hints()
     require("config.neogit").setup_commit_editor()
     require("config.neogit_popup").setup()
