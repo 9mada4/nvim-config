@@ -70,6 +70,26 @@ M.actions = {
     m = { "stash のメッセージを変更します。" },
     f = { "stash をパッチファイルとして書き出します。" },
   },
+  -- i（ステータス画面）で開く無視設定ポップアップ。どれもパターンを1行追記するだけ。
+  -- 無視が効くのは未追跡ファイルだけなので、追跡済みなら先に Untrack が必要。
+  NeogitIgnorePopup = {
+    t = { "リポジトリ直下の .gitignore に追記します。コミットされるので、全員・全PCで無視されます。",
+      "全PC共通で無視したい（ビルド成果物・キャッシュなど）ならこれ。",
+      "注意: 無視は未追跡ファイルにだけ効きます。追跡済みなら先に Untrack（git rm --cached）が必要です。",
+      "相当: echo <pattern> >> .gitignore" },
+    s = { "選んだサブディレクトリの .gitignore に追記します。コミットされ、そのディレクトリ以下にだけ効きます。",
+      "特定フォルダ用のルールをそのフォルダにまとめたいときに使います。",
+      "相当: echo <pattern> >> path/to/.gitignore" },
+    p = { "このPCのこのリポジトリだけで無視します（.git/info/exclude に追記）。コミットされず、他のPCには影響しません。",
+      "自分しか作らないファイルで、使うPCが少ないなら、各PCで p をするのが手軽です。",
+      "全PC共通にしたい・他人も使うリポジトリなら t の方が確実です。",
+      "注意: 追跡済みファイルを Untrack してコミットすると、他のPCでは pull 時にファイルが削除されます。",
+      "相当: echo <pattern> >> .git/info/exclude" },
+    g = { "このPCの全リポジトリで無視します（グローバル gitignore、core.excludesfile に追記）。コミットされません。",
+      ".DS_Store やエディタの一時ファイルなど、どのリポジトリでも不要なものに使います。",
+      "core.excludesfile が未設定だとこの項目は表示されません。",
+      "相当: echo <pattern> >> ~/.config/git/ignore など" },
+  },
   -- The help popup's keys come from user config, so it is keyed by name.
   NeogitHelpPopup = {
     ["Commit"] = { "コミット操作のポップアップを開きます（新規コミット・amend・fixup など）。" },
