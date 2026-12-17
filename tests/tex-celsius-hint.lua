@@ -34,7 +34,6 @@ local bare = "\\si{\\celsius}"
 -- 書き方の違い
 expect("550~℃で焼成した", { { "550~℃", si("550") } })
 expect("550℃", { { "550℃", si("550") } })
-expect("550\\,\\circleC", { { "550\\,\\circleC", si("550") } })
 expect("550 °C", { { "550 °C", si("550") } })
 expect("550˚C", { { "550˚C", si("550") } })
 expect("550\\textcelsius{}", { { "550\\textcelsius", si("550") } })

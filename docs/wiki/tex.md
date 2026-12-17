@@ -48,7 +48,7 @@ Windows は README に TeX の導入手順がまだない。TeX Live を入れ�
 
 `.tex` を保存すると、ルートファイルを latexmk でビルドする。
 
-- 保存時のビルドのあと PDF を開くかは `Spc to` で切り替える。初期は開かない (下記)。
+- 保存時のビルドのあと PDF を開くかは `Spc to` で切り替える。初期は開く (下記)。
 - PDF はルートファイルと同じフォルダに `ルート名.pdf` で出る。
 - 成功すると `updated ○○.pdf` と通知が出る。
 - ビルド中にもう一度保存したら、今のビルドが終わったあとにもう 1 回だけビルドする。
@@ -69,7 +69,7 @@ PDF は OS の既定アプリで開く (`vim.ui.open`。macOS は `open`、Windo
 
 `Spc to` (`:TexAutoOpenToggle`) で、保存時のビルドが成功したあと PDF を開くかを切り替える。押すたびに `auto open PDF after build: ON` / `OFF` と通知が出る。
 
-- 初期は OFF。設定は保存しないので、Neovim を起動し直すと OFF に戻る。
+- 初期は ON。設定は保存しないので、Neovim を起動し直すと ON に戻る。
 - 切り替わるのは保存時のビルドだけ。`:TexBuild` は常に開き、`:TexBuildNoOpen` は常に開かない。
 
 ### ビルドの中身
@@ -147,9 +147,9 @@ TeX のバッファでは補完の候補元が `tex_commands` (自前)、`buffer
 
 ## ℃ の書き方のヒント
 
-`℃` や `\circleC` を直接書くと、`siunitx なら \SI{550}{\celsius} にすると表記が揃います` というヒントが出る。LSP の警告と同じ診断 (HINT) なので、行末の文字・左端の印・下線で見える。本文は自動では書き換えない。
+`℃` や `°C` を直接書くと、`siunitx なら \SI{550}{\celsius} にすると表記が揃います` というヒントが出る。LSP の警告と同じ診断 (HINT) なので、行末の文字・左端の印・下線で見える。本文は自動では書き換えない。
 
-- 対象: `℃`、`\circleC`、`\textcelsius`、`°C` (`˚C` `ºC` も)、`^\circ C` `^{\circ}\mathrm{C}`、`\degree C`、`\textdegree C`。数値の直後の `\celsius` も対象。
+- 対象: `℃`、`\textcelsius`、`°C` (`˚C` `ºC` も)、`^\circ C` `^{\circ}\mathrm{C}`、`\degree C`、`\textdegree C`。数値の直後の `\celsius` も対象。
 - 直前の数値 (`-20`、`25.5`、`550 \pm 5` など) は `\SI{…}` の中に入れて勧める。数値がない所 (`温度 [℃]` など) では `\si{\celsius}` を勧める。
 - `\SI{550}{℃}` のように単位の引数へ直接書くと `\celsius` を勧める。
 - `%` 以降のコメントは見ない。表示の更新は、開いたときと挿入モードを抜けたとき。
@@ -168,6 +168,6 @@ nvim --clean --headless -i NONE -l tests/tex-celsius-hint.lua
 | 保存してもビルドされない | ルートファイルが見つかっていない。マジックコメントを書くか、本体を `honshi.tex` にする |
 | `Missing TeX command(s) on PATH` | TeX が入っていないか、Neovim から PATH が見えていない。ターミナルで `which latexmk` を確認する |
 | 直したのにエラーが消えない | 中間ファイルが壊れている。`Spc tc` で消してから保存 |
-| 保存しても PDF が開かない | 自動で開くのが OFF (初期値)。`Spc to` で ON にするか、`Spc tf` で開く |
+| 保存しても PDF が開かない | `Spc to` で自動で開くのを OFF にしている (初期値は ON)。もう一度 `Spc to` を押すか、`Spc tf` で開く |
 | `PDF not found` | まだ一度もビルドが成功していない。quickfix のエラーを確認する |
 | 文献が `?` になる | `\bibliography{}` のパスや `.bib` のキーを確認する。BibTeX は自動で回るので、保存し直すだけでよい |

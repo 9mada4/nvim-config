@@ -1,4 +1,4 @@
--- TeX で ℃ や \circleC などを直接書いたら、siunitx の \SI{550}{\celsius} を勧める。
+-- TeX で ℃ や °C などを直接書いたら、siunitx の \SI{550}{\celsius} を勧める。
 -- LSP の警告と同じ vim.diagnostic (HINT) で出すので、行末の文字・左端の印・下線で見える。
 -- 本文は書き換えない。
 local M = {}
@@ -9,7 +9,6 @@ local tex_filetypes = { tex = true, plaintex = true, latex = true }
 -- それだけで ℃ を表す書き方
 local single_units = {
   { pattern = "℃" },
-  { pattern = "\\circleC%f[%A]" },
   { pattern = "\\textcelsius%f[%A]" },
   -- 次の 3 つは単位の指定として正しく使うことがあるので、数値の直後のときだけ知らせる
   { pattern = "\\celsius%f[%A]", needs_number = true },
