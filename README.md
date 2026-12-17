@@ -252,7 +252,7 @@ Neovim で `<Space>gg` を押すと Neogit のステータス画面が開きま�
 | キー | 操作 |
 | --- | --- |
 | `Tab` | 差分の開閉 |
-| `s` / `u` | ステージ / ステージ解除（差分内ではハンク単位、`V` で選ぶと行単位。[詳しく](docs/wiki/neogit-hunk.md)） |
+| `s` / `u` | ステージ / ステージ解除 |
 | `x` | 変更を破棄 |
 | `c` | Commit メニュー |
 | `p` / `P` / `Z` | Pull / Push / Stash メニュー |
@@ -260,6 +260,18 @@ Neovim で `<Space>gg` を押すと Neogit のステータス画面が開きま�
 | `q` | 閉じる |
 
 `git pull --rebase` をしたいときは、`p` → `-r` でスイッチをオンにし、取得元(`p` や `u`)を選びます。
+
+### コンフリクトの解消
+
+コンフリクトしたファイルを `Enter` で開くと、各コンフリクトで残す側をキー1つで選べます（git-conflict.nvim）。キーはコンフリクトのあるファイルにだけ付きます。
+
+| キー | 操作 |
+| --- | --- |
+| `]x` / `[x` | 次 / 前のコンフリクトへ移動 |
+| `co` / `ct` | Current（`<<<<<<<` 側）/ Incoming（`>>>>>>>` 側）を残す |
+| `cb` / `c0` | 両方を残す / どちらも残さない |
+
+選び終えたら保存し、Neogit に戻って `s` でステージします。詳しくは [wiki](docs/wiki/git-conflict.md) を見てください。
 
 ### メニューの操作
 
@@ -328,6 +340,7 @@ LLM には差分のほかに、変更箇所を含む関数や見出しなどの�
 ```zsh
 nvim --clean --headless -i NONE -l tests/neogit.lua
 nvim --clean --headless -i NONE -l tests/neogit-popup.lua
+nvim --clean --headless -i NONE -l tests/git-conflict.lua
 nvim --clean --headless -l tests/commit-msg.lua
 ```
 

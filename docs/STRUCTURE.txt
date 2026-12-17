@@ -23,6 +23,7 @@ Generated: 2026-04-15 16:26:34
 │       │   ├── autopairs.lua
 │       │   ├── codex.lua
 │       │   ├── comment.lua
+│       │   ├── git-conflict.lua
 │       │   ├── gitsigns.lua
 │       │   ├── img-clip.lua
 │       │   ├── neogit.lua
