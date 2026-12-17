@@ -20,14 +20,19 @@ return {
           return {}
         end
 
-        local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
         local pattern = "\\V\\<" .. vim.fn.escape(word, "\\") .. "\\>"
+        local ok, re = pcall(vim.regex, pattern)
+        if not ok then
+          return {}
+        end
         local marks = {}
 
-        for index, line in ipairs(lines) do
-          if vim.fn.match(line, pattern) >= 0 then
+        -- 行を Vimscript の match() に渡すと、NUL を含む行 (PDF などのバイナリ) が
+        -- Blob 扱いになって E976 になるため、バッファの行を直接マッチさせる。
+        for index = 0, vim.api.nvim_buf_line_count(bufnr) - 1 do
+          if re:match_line(bufnr, index) then
             marks[#marks + 1] = {
-              line = index - 1,
+              line = index,
               text = "•",
               type = "Misc",
             }
