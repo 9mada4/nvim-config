@@ -263,15 +263,14 @@ Neovim で `<Space>gg` を押すと Neogit のステータス画面が開きま�
 
 ### コンフリクトの解消
 
-コンフリクトしたファイルを `Enter` で開くと、各コンフリクトで残す側をキー1つで選べます（git-conflict.nvim）。キーはコンフリクトのあるファイルにだけ付きます。
+コンフリクトしたファイルを `Enter` で開くと、カーソルが一番上のコンフリクトに移り、残す側を選ぶモードになります。
 
 | キー | 操作 |
 | --- | --- |
-| `]x` / `[x` | 次 / 前のコンフリクトへ移動 |
-| `co` / `ct` | Current（`<<<<<<<` 側）/ Incoming（`>>>>>>>` 側）を残す |
-| `cb` / `c0` | 両方を残す / どちらも残さない |
+| `↑` / `↓` | Current（`<<<<<<<` 側）/ Incoming（`>>>>>>>` 側）を選ぶ |
+| `Enter` | 決定して次のコンフリクトへ。最後まで終わると保存して閉じ、Neogit に戻る |
 
-選び終えたら保存し、Neogit に戻って `s` でステージします。詳しくは [wiki](docs/wiki/git-conflict.md) を見てください。
+ほかのキーは普段どおりです。詳しくは [wiki](docs/wiki/git-conflict.md) を見てください。
 
 ### メニューの操作
 
@@ -340,7 +339,7 @@ LLM には差分のほかに、変更箇所を含む関数や見出しなどの�
 ```zsh
 nvim --clean --headless -i NONE -l tests/neogit.lua
 nvim --clean --headless -i NONE -l tests/neogit-popup.lua
-nvim --clean --headless -i NONE -l tests/git-conflict.lua
+nvim --clean --headless -i NONE -l tests/conflict-pick.lua
 nvim --clean --headless -l tests/commit-msg.lua
 ```
 

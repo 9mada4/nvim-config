@@ -11,7 +11,6 @@ return {
   require("plugins.editor.codex"),
   require("plugins.editor.comment"),
   require("plugins.editor.csvview"),
-  require("plugins.editor.git-conflict"),
   require("plugins.editor.gitsigns"),
   require("plugins.editor.grug-far"),
   require("plugins.editor.img-clip"),

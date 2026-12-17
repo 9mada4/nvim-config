@@ -72,8 +72,8 @@ Spc h   検索Highlight ON/OFF   :noh 一時解除
       c → g  Gen-Rule: ルールで自動生成（LLMなし）
       c → G  Gen-Rule+LLM: gの内容にLLMの補足文を加える
               g/Gはステージ済みの変更だけが対象（-aなどは無視）
-      コンフリクト: Enterでファイルを開き ]x/[x 移動
-                    co Current  ct Incoming  cb 両方  c0 どちらも消す
+      コンフリクト: Enterでファイルを開くと一番上へ移動
+                    ↑ Current  ↓ Incoming  Enter 決定（最後で保存して閉じる）
       編集画面: :wq / Ctrl-c Ctrl-c  コミット   Ctrl-c Ctrl-k  中止
                 Spc gm  LLMの補足文をもう一度見る（Gのとき、q/Escで閉じる）
                 件名の次の行に本文を書くと、保存時や:q時に空行が入る
