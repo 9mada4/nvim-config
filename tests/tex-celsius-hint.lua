@@ -118,8 +118,37 @@ check(line(1) == "温度は \\SI{550}{\\celsius} で、", "enter applies the onl
 check(#diagnostics() == 2, "applied hint disappears: " .. #diagnostics())
 press_enter(2, 0) -- ヒントがなければ普通の Enter (次の行の先頭へ)
 check(vim.api.nvim_win_get_cursor(0)[1] == 3 and line(2) == "普通の行", "enter without hint behaves normally")
-press_enter(3, #"20 ℃ から 30 " + 1) -- 2 つ目の上で押せば 2 つ目だけ直す
-check(line(3) == "20 ℃ から \\SI{30}{\\celsius} まで", "enter applies the hint under the cursor: " .. line(3))
+-- 複数あるときは、カーソルがヒントの上でも一覧が出る。Enter で番号の入力、数字でその 1 つだけ直す
+local function key(keys)
+  vim.api.nvim_feedkeys(vim.keycode(keys), "xt", false)
+end
+local function floating()
+  local count = 0
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    if vim.api.nvim_win_get_config(win).relative ~= "" then
+      count = count + 1
+    end
+  end
+  return count
+end
+vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "10 ℃ から 20 ℃ を経て 30 ℃" })
+changed()
+press_enter(1, 1)
+check(floating() == 1 and line(1) == "10 ℃ から 20 ℃ を経て 30 ℃", "several hints open the list first")
+key("<CR>")
+check(floating() == 1, "enter in the list opens the input dialog")
+key("2")
+check(floating() == 0 and vim.api.nvim_get_current_buf() == buf, "a number closes the dialog")
+check(line(1) == "10 ℃ から \\SI{20}{\\celsius} を経て 30 ℃", "a number replaces only that one: " .. line(1))
+
+press_enter(1, 0) -- 残りは 2 つ。もう一度ダイアログが出る
+check(floating() == 1, "the dialog shows again")
+key("<Esc>")
+check(floating() == 0 and line(1):find("10 ℃", 1, true), "q or Esc closes without changes")
+press_enter(1, 0)
+key("<CR>")
+key("a")
+check(floating() == 0 and line(1) == "\\SI{10}{\\celsius} から \\SI{20}{\\celsius} を経て \\SI{30}{\\celsius}", "a replaces all: " .. line(1))
 
 vim.bo[buf].filetype = "markdown"
 check(#diagnostics() == 0, "leaving tex clears the hint")

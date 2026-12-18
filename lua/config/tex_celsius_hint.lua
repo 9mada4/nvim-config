@@ -295,37 +295,130 @@ local function apply(buf, row, item)
   refresh(buf)
 end
 
--- カーソル行のヒントを直す。カーソルがヒントの上ならそれを、
--- 行に 1 つだけならそれを、複数あってカーソルが外れていれば選んでもらう。
+-- 後ろの桁から置き換えると、前の桁がずれない
+local function apply_all(buf, row, items)
+  for index = #items, 1, -1 do
+    local item = items[index]
+    vim.api.nvim_buf_set_text(buf, row, item.col, row, item.end_col, { item.replacement })
+  end
+  refresh(buf)
+end
+
+local dialog = nil
+
+local function close_dialog()
+  if not dialog then
+    return
+  end
+  local current = dialog
+  dialog = nil
+  if vim.api.nvim_win_is_valid(current.win) then
+    vim.api.nvim_win_close(current.win, true)
+  end
+  if vim.api.nvim_win_is_valid(current.source_win) then
+    vim.api.nvim_set_current_win(current.source_win)
+  end
+end
+
+-- 小さなフローティングウィンドウを開く。keys は { キー = 関数 }
+local function open_dialog(lines, title, footer, keys)
+  close_dialog()
+  local float_buf = vim.api.nvim_create_buf(false, true)
+  vim.bo[float_buf].bufhidden = "wipe"
+  vim.api.nvim_buf_set_lines(float_buf, 0, -1, false, lines)
+  vim.bo[float_buf].modifiable = false
+  local width = math.max(vim.fn.strdisplaywidth(title), vim.fn.strdisplaywidth(footer))
+  for _, text in ipairs(lines) do
+    width = math.max(width, vim.fn.strdisplaywidth(text))
+  end
+  local source_win = vim.api.nvim_get_current_win()
+  local win = vim.api.nvim_open_win(float_buf, true, {
+    relative = "cursor",
+    row = 1,
+    col = 0,
+    width = width + 1,
+    height = #lines,
+    style = "minimal",
+    border = "rounded",
+    title = title,
+    title_pos = "left",
+    footer = footer,
+    footer_pos = "right",
+  })
+  dialog = { win = win, source_win = source_win }
+  local opts = { buffer = float_buf, nowait = true, silent = true }
+  for lhs, run in pairs(keys) do
+    vim.keymap.set("n", lhs, run, opts)
+  end
+  for _, lhs in ipairs({ "q", "<Esc>" }) do
+    vim.keymap.set("n", lhs, close_dialog, opts)
+  end
+  vim.api.nvim_create_autocmd("WinLeave", {
+    buffer = float_buf,
+    once = true,
+    callback = function()
+      vim.schedule(function()
+        if dialog and dialog.win == win then
+          close_dialog()
+        end
+      end)
+    end,
+  })
+end
+
+-- 複数のヒントがある行: 一覧 (Enter) → 番号の入力 (数字で 1 つ、a ですべて)
+local function choose(buf, row, line, items)
+  local function still_same()
+    return vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] == line
+  end
+  local function pick(number)
+    close_dialog()
+    if still_same() and items[number] then
+      apply(buf, row, items[number])
+    end
+  end
+  local function pick_all()
+    close_dialog()
+    if still_same() then
+      apply_all(buf, row, items)
+    end
+  end
+  local keys = { a = pick_all }
+  for number = 1, math.min(#items, 9) do
+    keys[tostring(number)] = function()
+      pick(number)
+    end
+  end
+
+  local lines = {}
+  for number, item in ipairs(items) do
+    lines[number] = string.format(" %d  %s → %s", number, line:sub(item.col + 1, item.end_col), item.replacement)
+  end
+  local list_title = string.format(" ℃ のヒント %d 件 ", #items)
+  local ask_keys = vim.tbl_extend("force", {}, keys)
+  local function ask()
+    open_dialog({ " 番号 (a = すべて): " }, " どれを直す？ ", " 1-" .. math.min(#items, 9) .. " 直す  a すべて  q 閉じる ", ask_keys)
+  end
+  local list_keys = vim.tbl_extend("force", {}, keys)
+  list_keys["<CR>"] = ask
+  open_dialog(lines, list_title, " Enter 番号を入力  a すべて  q 閉じる ", list_keys)
+end
+
+-- カーソル行のヒントを直す。1 つだけならそのまま直し、
+-- 複数あれば一覧 → 番号入力のダイアログで選んでもらう。
 -- 戻り値は、ヒントがあって処理したか。
 function M.apply_at_cursor(buf)
-  local cursor = vim.api.nvim_win_get_cursor(0)
-  local row = cursor[1] - 1
+  local row = vim.api.nvim_win_get_cursor(0)[1] - 1
   local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ""
   local items = M.check_line(line)
   if #items == 0 then
     return false
   end
-  for _, item in ipairs(items) do
-    if cursor[2] >= item.col and cursor[2] < item.end_col then
-      apply(buf, row, item)
-      return true
-    end
-  end
   if #items == 1 then
     apply(buf, row, items[1])
-    return true
+  else
+    choose(buf, row, line, items)
   end
-  vim.ui.select(items, {
-    prompt = "直すヒントを選ぶ",
-    format_item = function(item)
-      return line:sub(item.col + 1, item.end_col) .. " → " .. item.replacement
-    end,
-  }, function(item)
-    if item and vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] == line then
-      apply(buf, row, item)
-    end
-  end)
   return true
 end
 
