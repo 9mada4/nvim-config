@@ -1,6 +1,6 @@
 -- TeX で ℃ や °C などを直接書いたら、siunitx の \SI{550}{\celsius} を勧める。
 -- LSP の警告と同じ vim.diagnostic (HINT) で出すので、行末の文字・左端の印・下線で見える。
--- 本文は書き換えない。
+-- 本文は自動では書き換えず、ヒントの上で Enter (ノーマルモード) を押したときだけ勧める書き方に直す。
 local M = {}
 
 local ns = vim.api.nvim_create_namespace("tex_celsius_hint")
@@ -245,22 +245,25 @@ function M.check_line(line)
   local found = {}
   for _, unit in ipairs(find_units(code)) do
     local prefix = code:sub(1, unit.first - 1)
-    local col, message = unit.first - 1, nil
+    local col, message, replacement = unit.first - 1, nil, nil
     if in_unit_argument(prefix) then
       if not unit.needs_number then
         message = "siunitx の単位は \\celsius と書きます"
+        replacement = "\\celsius"
       end
     else
       local start, number = number_before(prefix)
       if start then
         col = start
-        message = "siunitx なら \\SI{" .. number .. "}{\\celsius} にすると表記が揃います"
+        replacement = "\\SI{" .. number .. "}{\\celsius}"
+        message = "siunitx なら " .. replacement .. " にすると表記が揃います"
       elseif not unit.needs_number then
-        message = "siunitx なら \\si{\\celsius} にすると表記が揃います"
+        replacement = "\\si{\\celsius}"
+        message = "siunitx なら " .. replacement .. " にすると表記が揃います"
       end
     end
     if message then
-      found[#found + 1] = { col = col, end_col = unit.last, message = message }
+      found[#found + 1] = { col = col, end_col = unit.last, message = message, replacement = replacement }
     end
   end
   table.sort(found, function(a, b)
@@ -279,11 +282,51 @@ local function refresh(buf)
         end_col = item.end_col,
         severity = vim.diagnostic.severity.HINT,
         source = "siunitx",
-        message = item.message,
+        message = item.message .. " (Enter で適用)",
+        user_data = { replacement = item.replacement },
       }
     end
   end
   vim.diagnostic.set(ns, buf, diagnostics)
+end
+
+local function apply(buf, row, item)
+  vim.api.nvim_buf_set_text(buf, row, item.col, row, item.end_col, { item.replacement })
+  refresh(buf)
+end
+
+-- カーソル行のヒントを直す。カーソルがヒントの上ならそれを、
+-- 行に 1 つだけならそれを、複数あってカーソルが外れていれば選んでもらう。
+-- 戻り値は、ヒントがあって処理したか。
+function M.apply_at_cursor(buf)
+  local cursor = vim.api.nvim_win_get_cursor(0)
+  local row = cursor[1] - 1
+  local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ""
+  local items = M.check_line(line)
+  if #items == 0 then
+    return false
+  end
+  for _, item in ipairs(items) do
+    if cursor[2] >= item.col and cursor[2] < item.end_col then
+      apply(buf, row, item)
+      return true
+    end
+  end
+  if #items == 1 then
+    apply(buf, row, items[1])
+    return true
+  end
+  vim.ui.select(items, {
+    prompt = "直すヒントを選ぶ",
+    format_item = function(item)
+      return line:sub(item.col + 1, item.end_col) .. " → " .. item.replacement
+    end,
+  }, function(item)
+    if item and vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] == line then
+      apply(buf, row, item)
+    end
+  end)
+  return true
 end
 
 function M.setup()
@@ -294,6 +337,7 @@ function M.setup()
     group = filetype_group,
     callback = function(args)
       vim.api.nvim_clear_autocmds({ group = watch_group, buffer = args.buf })
+      pcall(vim.keymap.del, "n", "<CR>", { buffer = args.buf })
       if not tex_filetypes[args.match] then
         vim.diagnostic.reset(ns, args.buf)
         return
@@ -306,6 +350,12 @@ function M.setup()
           refresh(args.buf)
         end,
       })
+      -- ヒントのある行で Enter を押すと直す。ヒントがなければ普段どおりの Enter
+      vim.keymap.set("n", "<CR>", function()
+        if not M.apply_at_cursor(args.buf) then
+          vim.cmd.normal({ args = { vim.v.count1 .. "\r" }, bang = true })
+        end
+      end, { buffer = args.buf, silent = true, desc = "℃ のヒントを適用 (なければ通常の Enter)" })
       refresh(args.buf)
     end,
   })

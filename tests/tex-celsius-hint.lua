@@ -101,8 +101,32 @@ vim.api.nvim_buf_set_lines(buf, 1, 2, false, { "600℃" })
 changed()
 check(#diagnostics() == 1, "editing brings the hint back")
 
+-- Enter で直す
+local function press_enter(row, col)
+  vim.api.nvim_win_set_cursor(0, { row, col })
+  vim.api.nvim_feedkeys(vim.keycode("<CR>"), "xt", false)
+end
+local function line(row)
+  return vim.api.nvim_buf_get_lines(buf, row - 1, row, false)[1]
+end
+
+vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "温度は 550℃ で、", "普通の行", "20 ℃ から 30 ℃ まで" })
+changed()
+check(diagnostics()[1].message:find("Enter で適用", 1, true), "message mentions Enter")
+press_enter(1, 0) -- ヒントが 1 つの行は、カーソルが外れていても直す
+check(line(1) == "温度は \\SI{550}{\\celsius} で、", "enter applies the only hint on the line: " .. line(1))
+check(#diagnostics() == 2, "applied hint disappears: " .. #diagnostics())
+press_enter(2, 0) -- ヒントがなければ普通の Enter (次の行の先頭へ)
+check(vim.api.nvim_win_get_cursor(0)[1] == 3 and line(2) == "普通の行", "enter without hint behaves normally")
+press_enter(3, #"20 ℃ から 30 " + 1) -- 2 つ目の上で押せば 2 つ目だけ直す
+check(line(3) == "20 ℃ から \\SI{30}{\\celsius} まで", "enter applies the hint under the cursor: " .. line(3))
+
 vim.bo[buf].filetype = "markdown"
 check(#diagnostics() == 0, "leaving tex clears the hint")
+vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "a", "b" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+vim.api.nvim_feedkeys(vim.keycode("<CR>"), "xt", false)
+check(vim.api.nvim_win_get_cursor(0)[1] == 2, "no enter mapping outside tex")
 changed()
 check(#diagnostics() == 0, "no hint outside tex")
 
