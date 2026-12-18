@@ -133,6 +133,12 @@ local ok, failure = xpcall(function()
     return #vim.api.nvim_buf_get_extmarks(status_buf,
       vim.api.nvim_create_namespace("nvim-config-neogit-hints"), 0, -1, {}) > 0
   end, "hints appear")
+  local function cursor_text()
+    return vim.api.nvim_buf_get_lines(status_buf, vim.api.nvim_win_get_cursor(0)[1] - 1,
+      vim.api.nvim_win_get_cursor(0)[1], false)[1] or ""
+  end
+  wait(function() return vim.startswith(cursor_text(), "Untracked files") end,
+    "initial cursor falls back to Untracked files without unstaged changes: " .. cursor_text())
   local function hints()
     local marks = vim.api.nvim_buf_get_extmarks(status_buf,
       vim.api.nvim_create_namespace("nvim-config-neogit-hints"), 0, -1, { details = true })
@@ -440,6 +446,38 @@ local ok, failure = xpcall(function()
   check(vim.deep_equal(vim.fn.readfile(quit_path), { "test: 件名", "# comment only" }),
     "comment on line 2 is left untouched")
   vim.api.nvim_buf_delete(quit_buf, { force = true })
+
+  -- 開いた直後のカーソル: Unstaged changes があればその見出し、無ければ Untracked files の見出し。
+  local open_status = buffer("NeogitStatus")
+  if open_status then
+    vim.api.nvim_set_current_buf(open_status)
+    key(open_status, "q")
+    wait(function() return not buffer("NeogitStatus") end, "q closes the status buffer")
+  end
+  git({ "reset", "-q", "--hard" })
+  git({ "clean", "-qfd" })
+  write("unstaged.lua", "return 2")
+  status_buf = status()
+  wait(function() return vim.startswith(cursor_text(), "Unstaged changes") end,
+    "initial cursor lands on the Unstaged changes header: " .. cursor_text())
+  -- 最初の更新のあとはカーソルを動かさない（更新のたびに見出しへ戻さない）。
+  -- （Neogit 自身が空行などをファイルの行に寄せるので、ファイルの行で確かめる。）
+  vim.api.nvim_win_set_cursor(0, { 4, 0 })
+  key(status_buf, "<C-R>")
+  vim.wait(300)
+  check(vim.api.nvim_win_get_cursor(0)[1] == 4, "later refreshes leave the cursor alone")
+  -- どの見出しも無いときは何もしない。
+  vim.cmd("new")
+  local plain = vim.api.nvim_get_current_buf()
+  vim.api.nvim_buf_set_lines(plain, 0, -1, false, { "Head: main", "Recent commits" })
+  vim.bo[plain].filetype = "NeogitStatus"
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  check(integration.focus_initial_section(plain) == nil and vim.api.nvim_win_get_cursor(0)[1] == 2,
+    "no Unstaged/Untracked section leaves the cursor as is")
+  vim.api.nvim_buf_set_lines(plain, 0, -1, false, { "Head: main", "", "Unstaged changes (1)", "M foo" })
+  check(integration.focus_initial_section(plain) == 3 and vim.api.nvim_win_get_cursor(0)[1] == 3,
+    "focus_initial_section returns the header row")
+  vim.cmd("bwipeout!")
 
   wait(function()
     local refresh = require("neogit.lib.git").repo._refresh_task

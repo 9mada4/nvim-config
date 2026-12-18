@@ -63,7 +63,8 @@ Spc sr  現在のバッファをポップアップで置換（検索語→Tab→
 Spc sR  作業ディレクトリ全体の検索・置換
          Normal Enter  全アクション選択（下分割）
 Spc h   検索Highlight ON/OFF   :noh 一時解除
-[Git] Spc gg  Open Neogit   Spc gd  git diff
+[Git] Spc gg  Open Neogit（Unstaged changes の見出しにカーソル）   Spc gd  git diff
+      すぐ push: s ステージ → c g コミット → :wq → P p
       Status: Tab Diff | s Stage | u Unstage | c Commit | x Discard
               p Pull  | P Push  | Z Stash   | ? Help   | q Close
       メニュー: Enter/Spc 実行   ? 日本語で説明   q/Esc 閉じる

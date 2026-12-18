@@ -224,8 +224,42 @@ function M.update_hints(buf)
   end
 end
 
+-- 開いた直後は Unstaged changes の見出しにカーソルを置く（s → c g → :wq → P p の流れをすぐ始められる）。
+-- Unstaged changes が無ければ Untracked files、どちらも無ければ Neogit の位置のまま。
+-- 見出しで s を押すとそのセクション全体がステージされる。
+-- 返り値は移動先の行番号（動かさなかったときは nil）。
+M.initial_cursor_titles = { "Unstaged changes", "Untracked files" }
+
+function M.focus_initial_section(buf)
+  if not vim.api.nvim_buf_is_valid(buf) or vim.bo[buf].filetype ~= "NeogitStatus" then
+    return nil
+  end
+  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  for _, title in ipairs(M.initial_cursor_titles) do
+    for row, text in ipairs(lines) do
+      -- 見出しは「Unstaged changes (2)」の形。ファイル名などと取り違えないよう行頭で見る。
+      if text:sub(1, #title) == title then
+        for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+          vim.api.nvim_win_set_cursor(win, { row, 0 })
+        end
+        return row
+      end
+    end
+  end
+  return nil
+end
+
 function M.setup_hints()
   local group = vim.api.nvim_create_augroup("NvimConfigNeogitHints", { clear = true })
+  -- カーソルを移すのは開いた直後の最初の更新だけ。バッファを作った時（FileType は一度だけ）に印を付け、
+  -- 最初の NeogitStatusRefreshed で移して印を消す。以降の更新ではカーソル位置に触らない。
+  vim.api.nvim_create_autocmd("FileType", {
+    group = group,
+    pattern = "NeogitStatus",
+    callback = function(args)
+      vim.b[args.buf].nvim_config_neogit_initial_cursor = true
+    end,
+  })
   vim.api.nvim_create_autocmd({ "FileType", "BufWinEnter" }, {
     group = group,
     callback = function(args)
@@ -259,6 +293,10 @@ function M.setup_hints()
       vim.schedule(function()
         for _, buf in ipairs(vim.api.nvim_list_bufs()) do
           M.update_hints(buf)
+          if vim.api.nvim_buf_is_valid(buf) and vim.b[buf].nvim_config_neogit_initial_cursor then
+            vim.b[buf].nvim_config_neogit_initial_cursor = nil
+            M.focus_initial_section(buf)
+          end
         end
       end)
     end,
