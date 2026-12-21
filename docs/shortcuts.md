@@ -20,6 +20,8 @@
        TeX   Spc + tf  PDFを開く
              Spc + tc  途中生成物を削除
              Spc + to  保存後PDF自動オープン ON/OFF（初期はOFF）
+       drawio  nvim-tree: Enter nvimで編集 / s ブラウザかアプリで開く
+             Spc + dr  開き先をブラウザ ⇄ アプリに切替（初期はブラウザ）
        CSV   Spc + cv  表表示ON/OFF（初期はOFF）
              Tab/Shift-Tab/Enter  セル移動（表表示ON時）
 

@@ -1,7 +1,12 @@
--- *.drawio / *.dio を開こうとしたら、バッファで編集せずブラウザの draw.io で開く。
+-- *.drawio / *.dio の開き方。nvim-tree で `s`（OS で開く）を押したときと :Drawio で使う。
+-- Enter（や :edit）はふつうに nvim のバッファで XML として編集できる。
 --
--- draw.io のファイルは XML なので、そのままブラウザに渡しても図としては見えない。
--- また app.diagrams.net にローカルファイルを URL で渡す方法はない（#R に XML を
+-- 開き先は 2 つあり、<Space>dr で切り替える（既定はブラウザ。切り替えはセッション内だけ有効）。
+--   browser: ブラウザの draw.io で開く
+--   app    : OS の既定アプリ（draw.io アプリなど）で開く
+--
+-- draw.io のファイルは XML なので、ブラウザにそのまま渡しても図として見えない。
+-- また app.diagrams.net にローカルファイルを URL で渡す方法もない（#R に XML を
 -- 埋める方法はあるが、URL の長さの上限で大きな図は開けない。Windows の cmd は
 -- 約 8000 文字まで）。そのため、draw.io 公式の埋め込みエディタ（embed.diagrams.net、
 -- postMessage で XML を渡す方式）を iframe に入れた小さな HTML を一時ファイルに書いて、
@@ -11,10 +16,20 @@
 -- ブラウザで「保存」を押すと、元のファイル名で ダウンロード フォルダに保存される
 -- （元のファイルを直接は書き換えない）。
 --
--- 関連: docs/wiki/drawio.md, tests/drawio.lua
+-- 関連: docs/wiki/drawio.md, tests/drawio.lua, lua/plugins/ui/nvim-tree.lua
 local M = {}
 
-M.patterns = { "*.drawio", "*.dio" }
+M.extensions = { drawio = true, dio = true }
+
+-- "browser" か "app"。<Space>dr で切り替える。
+M.mode = "browser"
+
+local MODE_LABELS = { browser = "ブラウザ", app = "アプリ（OS の既定）" }
+
+function M.is_drawio(path)
+  local ext = vim.fn.fnamemodify(path or "", ":e"):lower()
+  return M.extensions[ext] == true
+end
 
 -- テストでは差し替える（実際にブラウザを起動しないため）。
 M._open = function(target)
@@ -84,7 +99,7 @@ function M.html(xml, filename)
 end
 
 -- path の図をブラウザで開く。ファイルがまだ無い（新規）ときは空の図で開く。
-function M.open(path)
+function M.open_in_browser(path)
   path = vim.fn.fnamemodify(path, ":p")
   local xml = read_file(path) or ""
   local filename = vim.fn.fnamemodify(path, ":t")
@@ -109,43 +124,45 @@ function M.open(path)
   return html_path
 end
 
--- 開こうとしたバッファを片付ける。元いたバッファがあれば戻し、無ければ空のバッファにする。
-local function dispose_buffer(buf)
-  if not vim.api.nvim_buf_is_valid(buf) then
-    return
+-- OS の既定アプリ（draw.io アプリなど）で開く。
+function M.open_in_app(path)
+  path = vim.fn.fnamemodify(path, ":p")
+  local _, err = M._open(path)
+  if err then
+    vim.notify("drawio: アプリを開けません: " .. tostring(err), vim.log.levels.ERROR)
+    return false
   end
-  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
-    local alt = vim.fn.bufnr("#")
-    if alt > 0 and alt ~= buf and vim.api.nvim_buf_is_valid(alt) and vim.bo[alt].buflisted then
-      vim.api.nvim_win_set_buf(win, alt)
-    else
-      vim.api.nvim_win_call(win, function()
-        vim.cmd("enew")
-      end)
-    end
+  return path
+end
+
+-- 今のモードで開く。mode を渡すとそれを使う。
+function M.open(path, mode)
+  mode = mode or M.mode
+  if mode == "app" then
+    return M.open_in_app(path)
   end
-  pcall(vim.api.nvim_buf_delete, buf, { force = true })
+  return M.open_in_browser(path)
+end
+
+-- ブラウザ / アプリを切り替えて、通知で今のモードを知らせる。
+function M.toggle()
+  M.mode = M.mode == "browser" and "app" or "browser"
+  vim.notify("drawio の開き先: " .. MODE_LABELS[M.mode], vim.log.levels.INFO, { title = "drawio" })
+  return M.mode
+end
+
+-- nvim-tree の `s` 用。drawio のファイルなら今のモードで開いて true を返す。
+-- それ以外（フォルダや別の種類のファイル）は何もせず false を返し、呼び出し側が従来の `s` を実行する。
+function M.open_node(node)
+  if not node or node.type ~= "file" or not M.is_drawio(node.absolute_path) then
+    return false
+  end
+  M.open(node.absolute_path)
+  return true
 end
 
 function M.setup()
-  local group = vim.api.nvim_create_augroup("DrawioInBrowser", { clear = true })
-  vim.api.nvim_create_autocmd("BufReadCmd", {
-    group = group,
-    pattern = M.patterns,
-    desc = "drawio をブラウザで開く",
-    callback = function(args)
-      local buf = args.buf
-      M.open(args.file)
-      -- BufReadCmd の最中は中身を読まなくてよい（空のまま）。バッファの片付けは後で行う。
-      vim.bo[buf].buftype = "nofile"
-      vim.schedule(function()
-        dispose_buffer(buf)
-      end)
-    end,
-  })
-
-  -- :Drawio [ファイル] で今のファイル（や指定したファイル）をブラウザで開き直せる。
-  -- 逆に XML として編集したいときは `:noautocmd edit foo.drawio`。
+  -- :Drawio [ファイル] は今の開き先（ブラウザ / アプリ）で開く。ファイルを省くと今のバッファ。
   vim.api.nvim_create_user_command("Drawio", function(opts)
     local path = opts.args ~= "" and opts.args or vim.api.nvim_buf_get_name(0)
     if path == "" then
@@ -153,7 +170,11 @@ function M.setup()
       return
     end
     M.open(path)
-  end, { nargs = "?", complete = "file", desc = "drawio ファイルをブラウザで開く" })
+  end, { nargs = "?", complete = "file", desc = "drawio ファイルを今の開き先で開く" })
+
+  vim.api.nvim_create_user_command("DrawioToggle", function()
+    M.toggle()
+  end, { desc = "drawio の開き先（ブラウザ / アプリ）を切り替える" })
 end
 
 return M

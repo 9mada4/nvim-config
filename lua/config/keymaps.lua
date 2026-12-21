@@ -143,6 +143,11 @@ vim.keymap.set("n", "<leader>tc", "<cmd>TexClean<CR>", { desc = "LaTeX: clean in
 -- 保存時ビルド後に PDF を自動で開くかを切り替え Spc to
 vim.keymap.set("n", "<leader>to", "<cmd>TexAutoOpenToggle<CR>", { desc = "LaTeX: toggle auto open PDF" })
 
+-- drawio の開き先（ブラウザ / アプリ）を切り替え Spc dr（nvim-tree の s と :Drawio が従う）
+vim.keymap.set("n", "<leader>dr", function()
+  require("config.drawio").toggle()
+end, { desc = "drawio: toggle browser/app" })
+
 -- Git diff をポップアップ表示 Spc gd
 vim.keymap.set("n", "<leader>gd", function()
   local file = vim.fn.expand("%:p")

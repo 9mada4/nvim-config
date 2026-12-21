@@ -367,7 +367,7 @@ for のループ変数や関数の引数・`local` 変数の名前を打ち直�
 nvim --clean --headless -i NONE -l tests/scope-rename-hint.lua
 ```
 
-`*.drawio` / `*.dio` を開こうとすると、バッファで編集せずブラウザの draw.io で開きます（開き方や `:Drawio` は [wiki](docs/wiki/drawio.md)）。変更したあとは次のテストで確かめます（ブラウザは起動しません）。
+`*.drawio` / `*.dio` は、nvim-tree で Enter なら nvim で編集、`s` ならブラウザの draw.io か OS の既定アプリで開きます。`Space d r` で開き先を切り替えます（詳しくは [wiki](docs/wiki/drawio.md)）。変更したあとは次のテストで確かめます（ブラウザやアプリは起動しません）。
 
 ```zsh
 nvim --clean --headless -i NONE -l tests/drawio.lua

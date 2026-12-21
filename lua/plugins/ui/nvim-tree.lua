@@ -163,6 +163,20 @@ return {
 
       api.map.on_attach.default(bufnr)
 
+      -- s: drawio（*.drawio / *.dio）だけ、ブラウザかアプリ（<Space>dr で切り替え）で開く。
+      -- それ以外は nvim-tree 標準どおり OS の既定アプリで開く。Enter はふつうに nvim で編集する。
+      vim.keymap.set("n", "s", function()
+        if not require("config.drawio").open_node(api.tree.get_node_under_cursor()) then
+          api.node.run.system()
+        end
+      end, {
+        buffer = bufnr,
+        desc = "nvim-tree: Run System (drawio: browser/app)",
+        noremap = true,
+        silent = true,
+        nowait = true,
+      })
+
       vim.keymap.set("n", "g?", function()
         api.tree.toggle_help()
         vim.schedule(apply_help_key_highlights)
