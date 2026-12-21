@@ -238,7 +238,6 @@ function M.setup_subject_separator()
 end
 
 function M.setup()
-  M.setup_subject_separator()
   if vim.env.NVIM_GENERATE_COMMIT_MSG ~= "1" then
     return
   end
