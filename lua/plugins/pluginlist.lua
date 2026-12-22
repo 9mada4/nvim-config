@@ -3,6 +3,7 @@ return {
   require("plugins.ui.lualine"),
   require("plugins.ui.nvim-tree"),
   require("plugins.ui.scrollbar"),
+  require("plugins.ui.snacks"),
   require("plugins.ui.tokyonight"),
   require("plugins.ui.which-key"),
 

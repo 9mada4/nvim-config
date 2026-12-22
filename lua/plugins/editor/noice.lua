@@ -10,6 +10,10 @@ return {
           },
         },
       },
+      -- vim.notify は snacks.notifier（plugins/ui/snacks.lua）に任せる
+      notify = {
+        enabled = false,
+      },
       cmdline = {
         enabled = true,
       },
@@ -22,7 +26,6 @@ return {
     },
     dependencies = {
       "MunifTanjim/nui.nvim",
-      "rcarriga/nvim-notify",
     },
   },
 }
