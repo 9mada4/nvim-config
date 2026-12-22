@@ -373,7 +373,7 @@ nvim --clean --headless -i NONE -l tests/scope-rename-hint.lua
 nvim --clean --headless -i NONE -l tests/drawio.lua
 ```
 
-`Spc ?` のヒントは `docs/shortcuts.md` を読み込み、見出しごとに色を分けてキーの列を揃えて表示します（`lua/config/shortcuts_memo.lua`）。`]]` / `[[` で見出しへ移動できます。書き方はそのファイルの先頭のコメントではなく `shortcuts_memo.lua` の冒頭に書いてあります。変更したあとは次のテストで確かめます。
+`Spc ?` のヒントは `docs/shortcuts.md` を読み込み、見出しごとに色を分けてキーの列を揃えて表示します（`lua/config/shortcuts_memo.lua`）。`]]` / `[[` で見出しへ移動できます。`docs/shortcuts.md` の書き方は `shortcuts_memo.lua` の冒頭に書いてあります。変更したあとは次のテストで確かめます。
 
 ```zsh
 nvim --clean --headless -i NONE -l tests/shortcuts-memo.lua
