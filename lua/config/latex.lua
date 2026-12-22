@@ -290,7 +290,7 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 
 vim.api.nvim_create_autocmd("BufWritePost", {
   group = build_group,
-  pattern = "*.tex",
+  pattern = { "*.tex", "*.sty", "*.cls", "*.bib" },
   callback = function(args)
     local root_file = find_tex_root(args.buf)
     if root_file then
