@@ -1,6 +1,8 @@
 return {
   {
     "ishiooon/codex.nvim",
+    -- 小さな個人プラグインなので、:Lazy update で勝手に動かさない（上げるときはこのコミットを手で更新する）
+    commit = "35e1f0ca76887a8e675dd4e329578a67f8f07273",
     dependencies = {
       "folke/snacks.nvim",
     },

@@ -1,10 +1,13 @@
 return {
   "StefanBartl/reposcope.nvim",
   name = "reposcope",
+  -- config 側で内部モジュールを差し替えているので、本体と lib / ui を :Lazy update で勝手に動かさない
+  -- （上げるときは 3 つのコミットを手で更新する）
+  commit = "0add6985ea9d044f1024f0a8e21220bd78c51c9c",
   event = "VeryLazy",
   dependencies = {
-    "StefanBartl/lib.nvim",
-    "StefanBartl/ui.nvim",
+    { "StefanBartl/lib.nvim", commit = "1734ff6a61aa28658d35afc7190c3621ccafd89b" },
+    { "StefanBartl/ui.nvim", commit = "ec9385c82843781bbf91dfadf31a5df723ee570a" },
     "nvim-lua/plenary.nvim",
     "nvim-telescope/telescope.nvim",
   },

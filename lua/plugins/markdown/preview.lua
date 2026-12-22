@@ -45,7 +45,9 @@ return {
   },
   {
     "arminveres/md-pdf.nvim",
+    -- :Lazy update で勝手に動かさない。上げるときはこのコミットを手で更新する
     branch = "main",
+    commit = "a285648f71674301ccdf58357000973dbef4f99f",
     lazy = true,
     keys = {
       {

@@ -9,6 +9,7 @@
 | [TeX](tex.md) | LaTeX のビルド、PDF の開き方、補完、トラブル対応 |
 | [draw.io](drawio.md) | Enter は nvim で編集、nvim-tree の `s` はブラウザかアプリで開く（`Spc d r` で切り替え） |
 | [行末コメントを揃える](align-comment.md) | Visual で選んだ行の行末コメントを、上にある行末コメントの列に揃える（`Space ;`） |
+| [プラグインの更新手順](plugin-update.md) | 月 1 回 `:Lazy update` して `lazy-lock.json` を commit、ほかの PC は `:Lazy restore` |
 
 関連ドキュメント:
 

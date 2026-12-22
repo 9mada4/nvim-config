@@ -1,7 +1,9 @@
 return {
   {
     "petertriho/nvim-scrollbar",
-    branch = "refactor/v2", -- Remove after v2 lands on main.
+    -- v2 が main に入るまで refactor/v2 のこのコミットに固定する（入ったら commit を外して main を追う）
+    branch = "refactor/v2",
+    commit = "577c488dc6f30cd0e2faa5eebe6e19f7d343181e",
     event = { "BufReadPost", "BufNewFile" },
     config = function()
       local providers = require("scrollbar.providers")

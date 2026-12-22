@@ -1,6 +1,8 @@
 return {
   "nvim-treesitter/nvim-treesitter",
   lazy = false,
+  -- main ブランチは API ごと変わるので、:Lazy update で勝手に動かさない（上げるときはこのコミットを手で更新する）
+  commit = "ac130d8d0b6bbcd7e1bb77c350790739557b224b",
   build = ":TSUpdate",
   config = function()
     local treesitter = require("nvim-treesitter")

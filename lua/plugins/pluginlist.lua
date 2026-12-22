@@ -9,7 +9,6 @@ return {
   require("plugins.editor.autopairs"),
   require("plugins.editor.claudecode"),
   require("plugins.editor.codex"),
-  require("plugins.editor.comment"),
   require("plugins.editor.csvview"),
   require("plugins.editor.gitsigns"),
   require("plugins.editor.grug-far"),
