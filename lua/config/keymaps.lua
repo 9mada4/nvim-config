@@ -21,6 +21,11 @@ vim.keymap.set("x", "<leader>=", function()
   require("config.reindent").reindent_visual()
 end, { desc = "Reindent selection (syntax, Tab)" })
 
+-- Visual modeで選んだ行の行末コメントを，上にある最も近い行末コメントの列に揃える
+vim.keymap.set("x", "<leader>;", function()
+  require("config.align_comment").align_visual()
+end, { desc = "Align trailing comments to the one above" })
+
 -- 検索ハイライトをON/OFF
 vim.keymap.set("n", "<leader>h", function()
   vim.opt.hlsearch = not vim.opt.hlsearch:get()
