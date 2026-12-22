@@ -34,20 +34,10 @@ v 選択 → gc        選択した行をコメント切替
 *                  カーソル単語を検索
 n / N              次 / 前の候補を選択
 Spc h              検索ハイライト ON/OFF（`:noh` は一時解除）
-Spc sR             作業ディレクトリ全体の検索・置換
-※ Spc sR の Normal で Enter: 全アクション選択（下分割）
-## Spc sr  バッファ内の置換ポップアップ
-Spc sr             現在のバッファをポップアップで置換（検索語 → Tab → 置換語 → Enter）
-j / k              プレビューの選択を移動
-y / Enter          1件置換
-n                  スキップ
-a                  残り全部置換
-l                  1件置換して終了
-u                  直前の置換を戻す
-s                  次の検索・置換を開始
-e / E              既存の入力を編集
-q                  閉じる
+Spc sr             今開いているファイルの中を置換（ポップアップ内にキーの説明あり）
 ※ 閉じた後は通常モードの `u` でも直前の置換操作を戻せる
+Spc sR             作業ディレクトリ全体を検索・置換（別画面）
+※ Spc sR の画面で Normal の Enter: 操作の一覧（下に分割）
 
 # Rename  リネーム提案
 ※ for・引数・local の名前を打ち直すと、同じスコープの残りも変えるか表示
@@ -94,52 +84,25 @@ Esc Esc            Neovim のノーマルモードへ
 /vim               Vim モード切替（Claude は `/config` → Editor mode）
 /clear / /new      新規チャット（Claude / Codex）
 /exit              終了
-## Claude Vim モード
-jj / Esc           チャットへ（Neovim のキーで操作）
-j k v y /          チャットではそのまま使える
-i / a              入力へ（チャット・入力欄どちらも）
+## Claude Vim モード（通常の Vim と違うところだけ）
+※ チャット側は通常の Neovim のキー（j k v y / など）がそのまま使える
+jj / Esc           入力欄 INSERT からチャットへ
+i / a              チャットから入力欄へ（INSERT）
 Enter              チャットから入力欄へ（NORMAL のまま）
 Ctrl-C             チャットで中断
 Esc                入力欄 NORMAL からチャットへ
-Spc cc             閉じる（Spc + 他のキーも Neovim のまま使える）
-Ctrl-w h/j/k/l     移動
-Ctrl-w L / J       右 / 下へ寄せる
+※ 入力欄 NORMAL では Spc と Ctrl-w が Neovim のキー（Spc + 他のキーも使える）
 
 # Git  Neogit
+※ Neogit の画面内にキーの一覧が出るので、ここには画面に出ないものだけ書く
 Spc gg             Neogit を開く（Unstaged changes の見出しにカーソル）
 Spc gd             git diff
 ※ すぐ push: `s` ステージ → `c` `g` コミット → `:wq` → `P` `p`
-## Status 画面
-Tab                Diff
-s                  Stage
-u                  Unstage
-c                  Commit
-x                  Discard
-p                  Pull
-P                  Push
-Z                  Stash
-?                  Help
-q                  Close
-## メニュー
-Enter / Spc        実行
-?                  日本語で説明
-q / Esc            閉じる
-p → -r → p / u     Pull --rebase（-r を ON にして取得元を選ぶ）
-## コミット（c）
-c → c              自分で書く
-c → g              Gen-Rule: ルールで自動生成（LLM なし）
-c → G              Gen-Rule+LLM: g の内容に LLM の補足文を加える
-※ g / G はステージ済みの変更だけが対象（-a などは無視）
-## コンフリクト
-Enter              ファイルを開くと一番上へ移動
-↑                  Current を残す
-↓                  Incoming を残す
-Enter              決定（最後で保存して閉じる）
+※ `c` → `g` / `G` はステージ済みの変更だけが対象（-a などは無視）
 ## コミット編集画面
 :wq / Ctrl-c Ctrl-c  コミット
 Ctrl-c Ctrl-k      中止
 Spc gm             LLM の補足文をもう一度見る（G のとき、q/Esc で閉じる）
-※ 件名の次の行に本文を書くと、保存時や `:q` 時に空行が入る
 
 # Vim  コマンド
 :q                 quit
