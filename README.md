@@ -373,6 +373,12 @@ nvim --clean --headless -i NONE -l tests/scope-rename-hint.lua
 nvim --clean --headless -i NONE -l tests/drawio.lua
 ```
 
+`Spc ?` のヒントは `docs/shortcuts.md` を読み込み、見出しごとに色を分けてキーの列を揃えて表示します（`lua/config/shortcuts_memo.lua`）。`]]` / `[[` で見出しへ移動できます。書き方はそのファイルの先頭のコメントではなく `shortcuts_memo.lua` の冒頭に書いてあります。変更したあとは次のテストで確かめます。
+
+```zsh
+nvim --clean --headless -i NONE -l tests/shortcuts-memo.lua
+```
+
 <h2 id="ai"></h2>
 
 ## 7. AI (Claude Code / Codex)
@@ -384,7 +390,7 @@ Neovim の中で Claude Code と Codex を開けます。どちらも画面の�
    - Claude Code: `Spc cc`
    - Codex: `Spc xc`
 
-そのほかのキーは `Spc ?` のヒントの `[AI]` 欄を見てください。
+そのほかのキーは `Spc ?` のヒントの「AI」の区分を見てください。
 
 Neovim から開いた Claude には、このリポジトリの `claude/settings.json` を `--settings` で渡しています。入力欄は Vim モードです。`jj` か `Esc` でノーマルに戻ると、そのまま Neovim のノーマルモードに移り、チャットを `j`/`k`・`v`・`y` などで操作できます。`i` / `a` で入力欄に戻ります。描画は `"tui": "default"`（全画面オフ）にしています。fullscreen は代替画面に描くので、Neovim にスクロールバックが残らず、チャットをさかのぼれないためです。`~/.claude/settings.json` を変えなくても、クローンやプルだけで反映されます。
 

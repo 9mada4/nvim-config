@@ -233,50 +233,10 @@ vim.keymap.set("n", "<leader>gd", function()
   vim.keymap.set("n", "<C-[>", "<cmd>close<CR>", { buffer = buf, silent = true })
 end, { desc = "Git diff popup" })
 
--- ショートカットをポップアップ Spc + ?（q で閉じる）
+-- ショートカットをポップアップ Spc + ?（q で閉じる、]] [[ で見出しへ移動）
+-- 中身は docs/shortcuts.md、見出しや色づけは config/shortcuts_memo.lua
 vim.keymap.set("n", "<leader>?", function()
-  local sep = package.config:sub(1, 1)
-  local path = vim.fn.stdpath("config") .. sep .. "docs" .. sep .. "shortcuts.md"
-
-  if vim.fn.filereadable(path) ~= 1 then
-    vim.notify("memo file not found: " .. path, vim.log.levels.WARN, {
-      title = "Memo",
-    })
-    return
-  end
-
-  local lines = vim.fn.readfile(path)
-  local buf = vim.api.nvim_create_buf(false, true)
-  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  vim.bo[buf].bufhidden = "wipe"
-  vim.bo[buf].swapfile = false
-  vim.bo[buf].modifiable = false
-
-  local content_width = 40
-  for _, line in ipairs(lines) do
-    content_width = math.max(content_width, vim.fn.strdisplaywidth(line))
-  end
-  local width = math.max(1, math.min(content_width + 2, vim.o.columns - 4))
-  local height = math.max(1, math.min(#lines, vim.o.lines - vim.o.cmdheight - 4))
-  local win = vim.api.nvim_open_win(buf, true, {
-    relative = "editor",
-    width = width,
-    height = height,
-    row = math.max(0, math.floor((vim.o.lines - vim.o.cmdheight - height) / 2) - 1),
-    col = math.max(0, math.floor((vim.o.columns - width) / 2) - 1),
-    style = "minimal",
-    border = "rounded",
-    title = " Shortcut Memo (q: close) ",
-    title_pos = "center",
-  })
-  vim.wo[win].wrap = false
-  vim.wo[win].foldenable = false
-  vim.keymap.set("n", "q", "<cmd>close<CR>", {
-    buffer = buf,
-    silent = true,
-    nowait = true,
-    desc = "Close shortcut memo",
-  })
+  require("config.shortcuts_memo").open()
 end, { desc = "Show memo popup" })
 
 -- =========================

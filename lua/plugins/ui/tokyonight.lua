@@ -175,6 +175,32 @@ return {
                 hl.NeogitPopupConfigKey = { fg = ng.magenta }
                 hl.NeogitPopupSectionTitle = { fg = ng.blue, bold = true }
 
+                -- Spc ? のヒント（config/shortcuts_memo.lua）。見出しごとに色を分け、キーは見出しと同じ色にする。
+                -- 本文の後ろには ReadableTextBackground と同じ暗い背景を敷く（ポップアップは浮動ウィンドウで、
+                -- ReadableTextBackground の対象外なので、ウィンドウ全体に敷いて読みやすくする）。
+                local memo_bg = pick("#1a1b26", "NONE")
+                local memo_text = pick("#c0caf5", "#343b58")
+                hl.ShortcutMemoNormal = { fg = memo_text, bg = memo_bg }
+                hl.ShortcutMemoBorder = { fg = ng.blue, bg = memo_bg }
+                hl.ShortcutMemoTitle = { fg = ng.orange, bg = memo_bg, bold = true }
+                hl.ShortcutMemoSub = { fg = pick("#e0e6ff", "#1a1d33"), bold = true }
+                hl.ShortcutMemoNote = { fg = pick("#9aa5ce", "#5b6178") }
+                hl.ShortcutMemoRule = { fg = pick("#4a5275", "#b4bad0") }
+                for index, color in ipairs({
+                    ng.blue,
+                    ng.orange,
+                    ng.green,
+                    ng.cyan,
+                    ng.magenta,
+                    ng.yellow,
+                    ng.red,
+                    ng.purple,
+                    ng.teal,
+                }) do
+                    hl["ShortcutMemoSection" .. index] = { fg = color, bold = true }
+                    hl["ShortcutMemoKey" .. index] = { fg = color, bold = true }
+                end
+
                 -- 通常バッファのハイライトには alpha 透過が効かないため、
                 -- 背景差をかなり弱くして VSCode 風の薄い見え方に寄せる。
                 hl.CursorWord = {
