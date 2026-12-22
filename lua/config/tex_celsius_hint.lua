@@ -430,7 +430,12 @@ function M.setup()
     group = filetype_group,
     callback = function(args)
       vim.api.nvim_clear_autocmds({ group = watch_group, buffer = args.buf })
-      pcall(vim.keymap.del, "n", "<CR>", { buffer = args.buf })
+      -- filetype が tex 以外に変わったときだけ、自分が張った Enter を外す。
+      -- 無条件に消すと、Neogit など他のプラグインがバッファに張った Enter（コミットを開くなど）まで消える。
+      if vim.b[args.buf].tex_celsius_hint_cr then
+        pcall(vim.keymap.del, "n", "<CR>", { buffer = args.buf })
+        vim.b[args.buf].tex_celsius_hint_cr = nil
+      end
       if not tex_filetypes[args.match] then
         vim.diagnostic.reset(ns, args.buf)
         return
@@ -449,6 +454,7 @@ function M.setup()
           vim.cmd.normal({ args = { vim.v.count1 .. "\r" }, bang = true })
         end
       end, { buffer = args.buf, silent = true, desc = "℃ のヒントを適用 (なければ通常の Enter)" })
+      vim.b[args.buf].tex_celsius_hint_cr = true
       refresh(args.buf)
     end,
   })

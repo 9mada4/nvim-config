@@ -159,6 +159,16 @@ check(vim.api.nvim_win_get_cursor(0)[1] == 2, "no enter mapping outside tex")
 changed()
 check(#diagnostics() == 0, "no hint outside tex")
 
+-- 他のプラグイン（Neogit など）が張った Enter は、FileType が変わっても消さない。
+local other = vim.api.nvim_create_buf(false, true)
+vim.keymap.set("n", "<CR>", function() end, { buffer = other, desc = "other plugin" })
+vim.bo[other].filetype = "NeogitStatus"
+local kept = false
+for _, map in ipairs(vim.api.nvim_buf_get_keymap(other, "n")) do
+  if map.lhs == "<CR>" and map.desc == "other plugin" then kept = true end
+end
+check(kept, "FileType does not remove another plugin's enter mapping")
+
 if #failures > 0 then
   io.stderr:write(table.concat(failures, "\n") .. "\n")
   io.stderr:write(string.format("%d/%d checks failed\n", #failures, checks))
