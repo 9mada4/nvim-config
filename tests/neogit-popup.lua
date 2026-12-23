@@ -192,6 +192,53 @@ local ok, failure = xpcall(function()
   key(helpbuf, "<CR>")
   wait(function() return buffer("NeogitPullPopup") end, "<CR> on Pull in help opens pull popup")
   key(buffer("NeogitPullPopup"), "q")
+  -- Branch popup: every action and the config rows have a Japanese explanation.
+  vim.api.nvim_set_current_buf(status_buf)
+  key(status_buf, "b")
+  wait(function() return buffer("NeogitBranchPopup") end, "branch popup opens")
+  local branch_popup = buffer("NeogitBranchPopup")
+  wait(function() return vim.fn.maparg("?", "n", false, true).buffer == 1 end, "branch popup gets ?")
+  local branch_instance = require("neogit.lib.popup").instance
+  check(branch_instance.state.name == "NeogitBranchPopup", "current popup instance is the branch popup")
+  for _, group in ipairs(branch_instance.state.actions) do
+    for _, action in ipairs(group) do
+      if action.callback and type(action.keys) == "table" and #action.keys > 0 then
+        local entry = help.lookup({ kind = "action", popup = "NeogitBranchPopup",
+          keys = action.keys[1], description = action.description })
+        check(not entry.body[1]:find("説明未登録", 1, true), "branch action explained: " .. action.keys[1])
+      end
+    end
+  end
+  for _, config in ipairs(branch_instance.state.config) do
+    if config.name and not config.passive then
+      local entry = help.lookup({ kind = "config", popup = "NeogitBranchPopup",
+        keys = config.id, description = config.name, name = config.name })
+      check(not entry.body[1]:find("説明未登録", 1, true), "branch config explained: " .. config.name)
+    end
+  end
+  check(not help.lookup({ kind = "switch", popup = "NeogitBranchPopup", keys = "-r",
+    description = "x", cli = "--recurse-submodules" }).body[1]:find("説明未登録", 1, true), "recurse-submodules explained")
+  -- Settings reached through C (branch config popup) are looked up by name.
+  for _, name in ipairs({ "branch.feature/v1.2.rebase", "pull.rebase", "remote.pushDefault", "neogit.baseBranch",
+    "neogit.askSetPushDefault", "branch.autoSetupMerge", "branch.autoSetupRebase" }) do
+    local entry = help.lookup({ kind = "config", popup = "NeogitBranchConfigPopup", keys = "x", description = name, name = name })
+    check(not entry.body[1]:find("説明未登録", 1, true), "branch config setting explained: " .. name)
+  end
+  goto_text(branch_popup, "branch.main.merge")
+  key(branch_popup, "?")
+  check(#floats() == 1, "config row explanation opens")
+  text = table.concat(vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(floats()[1]), 0, -1, false), "\n")
+  check(text:find("上流", 1, true), "config row explained in Japanese: " .. text)
+  key(branch_popup, "q")
+  goto_text(branch_popup, "X reset")
+  key(branch_popup, "?")
+  check(#floats() == 1, "branch action explanation opens")
+  text = table.concat(vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(floats()[1]), 0, -1, false), "\n")
+  check(text:find("reset --hard", 1, true) and text:find("消え", 1, true), "reset explains data loss: " .. text)
+  key(branch_popup, "q")
+  key(branch_popup, "q")
+  wait(function() return not buffer("NeogitBranchPopup") end, "branch popup closes")
+
   wait(function()
     local refresh = require("neogit.lib.git").repo._refresh_task
     return not refresh or refresh:done()

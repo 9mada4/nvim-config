@@ -90,6 +90,65 @@ M.actions = {
       "core.excludesfile が未設定だとこの項目は表示されません。",
       "相当: echo <pattern> >> ~/.config/git/ignore など" },
   },
+  -- b（ステータス画面）で開くブランチポップアップ。
+  -- 切り替え系（Checkout）は未コミットの変更を持ったまま移動し、作成系（Create）は移動しない。
+  -- 変更が消えるのは X（reset）と、D（delete）で未マージのまま消すとき。
+  NeogitBranchPopup = {
+    b = { "ブランチ・タグ・コミット・リモートブランチのどれかを選んで切り替えます（今のブランチは候補に出ません）。",
+      "タグ・コミット・リモートブランチ（origin/foo など）を選ぶと、どのブランチにもいない detached HEAD になります。",
+      "そこで作ったコミットは、別のブランチを作らずに移動すると見つけにくくなります。",
+      "普段のブランチ移動は l の方が安全です。",
+      "相当: git checkout <ref>" },
+    l = { "ローカルブランチを選んで切り替えます。リモートにしかないブランチを選ぶと、追跡するローカルブランチを作って切り替えます。",
+      "存在しない名前を入力すると、その名前のブランチを新規作成して切り替えます（c と同じ）。",
+      "普段のブランチ移動はこれです。",
+      "相当: git checkout <branch> / git checkout --track <remote>/<branch>" },
+    r = { "最近切り替えたブランチ（reflog の履歴）から選んで切り替えます。",
+      "「さっきのブランチに戻りたい」ときに使います。",
+      "相当: git checkout <branch>" },
+    c = { "開始地点（ブランチ・タグ・コミット）を選び、新しいブランチを作って、そのまま切り替えます。",
+      "未コミットの変更は新しいブランチに持ち越されます。",
+      "新しい作業を始めるときの標準です。切り替えずに作るだけなら n。",
+      "相当: git checkout -b <name> <start>" },
+    s = { "今の未 push のコミットと未コミットの変更を新しいブランチへ移し、そのブランチへ切り替えます。元のブランチは上流ブランチ（upstream）の位置まで戻ります。",
+      "main に直接コミットしてしまった、というときに「これは別ブランチでやるべきだった」と後から直すための操作です。",
+      "上流が設定されていないと、元のブランチは戻らず、ただ新しいブランチへ切り替わるだけです。",
+      "注意: 元のブランチのコミットは新ブランチ側に残ります。消えるわけではありません。",
+      "相当: git branch <name> && git checkout <name> && git update-ref <old> <upstream>" },
+    w = { "ブランチを選ぶ（なければ新規作成する）と、別のフォルダにその作業ツリー（worktree）を作って、そちらを開きます。",
+      "今のフォルダは動かさずに、別ブランチの作業を並行して進めたいときに使います。",
+      "相当: git worktree add <path> <branch>" },
+    n = { "開始地点を選んで、新しいブランチを作ります。切り替えません。今のブランチのままです。",
+      "切り替えながら作る c と違い、今の作業を中断せずに、あとで使うブランチだけ用意したいときに使います。",
+      "相当: git branch <name> <start>" },
+    S = { "今の未 push のコミットを新しいブランチへ移し、今のブランチは上流（upstream）の位置まで戻します。今のブランチに留まります。",
+      "s（spin-off）との違いは、新しいブランチへ切り替えない点です。",
+      "注意: 今のブランチは git reset --hard で戻るので、未コミットの変更があると消えます。",
+      "未コミットの変更がある場合は消さないよう、自動で s と同じ（新ブランチへ切り替える）動きになります。",
+      "上流が設定されていないと、ブランチを作るだけで元のブランチは戻りません。",
+      "相当: git branch <name> && git reset --hard <upstream>" },
+    W = { "新しいブランチを作り、別のフォルダにその作業ツリー（worktree）を作ります。今のフォルダは切り替えません。",
+      "相当: git worktree add -b <name> <path>" },
+    C = { "ブランチごとの設定（上流ブランチ・pull の方式・push 先など）を変更する画面を開きます。",
+      "このポップアップ上部の設定行は今のブランチ用です。C では別のブランチを選んで設定できます。" },
+    m = { "ブランチの名前を変更します。",
+      "注意: 変更するのはローカルの名前だけです。リモートのブランチ名は変わらないので、push 済みなら、新しい名前で push し直して古い名前を消す必要があります。",
+      "相当: git branch -m <old> <new>" },
+    X = { "今のブランチを、選んだ位置（ブランチ・タグ・コミットなど）へ強制的に動かします。作業ツリーも同じ内容になります。",
+      "「ここまでのコミットはなかったことにする」操作で、それより後のコミットは通常の画面から見えなくなります。",
+      "注意: 未コミットの変更があると消えて元に戻せません（その場合は実行前に確認が出ます）。外れたコミットも reflog を探さないと取り戻せません。",
+      "push 済みのコミットを消すと、次の push に force が必要になります。",
+      "上流ブランチへ合わせたいときは、候補に出る origin/<branch> を選びます。",
+      "相当: git reset --hard <ref>" },
+    D = { "ブランチを削除します。ローカルのブランチも、リモートブランチ（origin/foo など）も選べます。",
+      "未マージのコミットがあると、確認が出ます（続けると、そのコミットはどのブランチからも辿れなくなります）。",
+      "リモートブランチを選ぶと、リモートのサーバー上のブランチが消えます。他の人にも影響するので、確認を読んでから進めてください。",
+      "今いるブランチを選ぶと、detached HEAD にしてから削除するかを聞かれます。",
+      "相当: git branch -d / -D <branch> / git push <remote> --delete <branch>" },
+    o = { "今のブランチの上流があるリモートの、プルリクエスト作成ページをブラウザで開きます。",
+      "GitHub などの設定は Neogit の git_services で決まります。",
+      "上流ブランチが設定されているときだけ表示されます。" },
+  },
   -- The help popup's keys come from user config, so it is keyed by name.
   NeogitHelpPopup = {
     ["Commit"] = { "コミット操作のポップアップを開きます（新規コミット・amend・fixup など）。" },
@@ -130,6 +189,37 @@ M.actions = {
   },
 }
 
+-- 設定行（Configure branch など）。名前に今のブランチ名が入るので、
+-- "branch.<ブランチ>.merge" は "branch.<name>.merge" のように末尾で引く。
+M.config = {
+  ["branch.<name>.description"] = { "このブランチの説明文（メモ）を設定します。git の設定に保存されるだけで、動作には影響しません。",
+    "何のためのブランチか忘れそうなときに書いておきます。空にすると削除します。" },
+  ["branch.<name>.merge"] = { "このブランチの上流ブランチ（upstream）を設定します。pull / push の既定の相手になります。",
+    "すでに設定されているときは、押すと解除します（merge と remote の両方を消します）。",
+    "リモートブランチを選ぶと push も同じ名前の相手になり、ローカルのブランチを選ぶと、ローカル同士で追跡します。" },
+  ["branch.<name>.rebase"] = { "このブランチを pull するとき、マージの代わりに rebase するかを決めます。",
+    "true: rebase / false: マージ / pull.rebase: リポジトリ全体の設定に従う。",
+    "注意: rebase はローカルのコミットの ID が変わります。push 済みのコミットがあるなら、false か pull.rebase のままが無難です。" },
+  ["branch.<name>.pushRemote"] = { "このブランチを push するときの送り先リモートを決めます。",
+    "fork して作業していて、pull は本家（upstream）から、push は自分の fork（origin）へ、というときに使います。",
+    "未設定なら remote.pushDefault、それも無ければ上流のリモートへ送ります。" },
+  ["pull.rebase"] = { "リポジトリ全体で、pull のときにマージの代わりに rebase するかを決めます。",
+    "ブランチごとの設定（R / r）があれば、そちらが優先されます。",
+    "注意: rebase はローカルのコミットの ID が変わります。" },
+  ["remote.pushDefault"] = { "push の送り先リモートの、リポジトリ全体の既定を決めます。",
+    "ブランチごとの pushRemote があれば、そちらが優先されます。" },
+  ["neogit.baseBranch"] = { "Neogit が「基準になるブランチ」として扱うブランチを設定します（Neogit 独自の設定）。",
+    "未設定なら master、なければ main が使われます。" },
+  ["neogit.askSetPushDefault"] = { "最初のリモートを追加したとき、remote.pushDefault を設定するか確認するかを決めます（Neogit 独自の設定）。",
+    "ask: 毎回確認 / ask-if-unset: 未設定のときだけ確認 / never: 確認しない。" },
+  ["branch.autoSetupMerge"] = { "リモートブランチを元に新しいブランチを作るとき、上流ブランチを自動で設定するかを決めます。",
+    "always: いつでも / true: リモートブランチを元にしたときだけ / simple: 名前が同じときだけ / inherit: 元のブランチの設定を引き継ぐ / false: 設定しない。",
+    "未設定なら true です。" },
+  ["branch.autoSetupRebase"] = { "上流ブランチを自動設定したとき、そのブランチの pull を rebase にするかを決めます。",
+    "always: いつでも / remote: リモートブランチが元のとき / local: ローカルブランチが元のとき / never: しない。",
+    "未設定なら never です。" },
+}
+
 M.args = {
   ["--ff-only"] = { "早送り（fast-forward）できる場合だけ取り込み、できなければ中止します。マージコミットを作りません。" },
   ["--rebase"] = { "マージの代わりに rebase で取り込みます。ローカルの未 push コミットを取り込んだ変更の後ろに付け直します。",
@@ -154,6 +244,8 @@ M.args = {
   ["--gpg-sign"] = { "GPG 鍵でコミットに署名します。" },
   ["--reuse-message"] = { "既存のコミットのメッセージをそのまま使います。" },
   ["--include-untracked"] = { "未追跡ファイルも退避します。" },
+  ["--recurse-submodules"] = { "既存のブランチへ切り替えるとき、サブモジュールの中身も、そのブランチの状態に合わせて更新します。",
+    "サブモジュールを使っていないリポジトリでは関係ありません。" },
 }
 
 local function title(item)
@@ -171,6 +263,14 @@ function M.lookup(item)
     body = popup[item.keys] or popup[item.description]
     if item.popup == "NeogitHelpPopup" then
       body = popup[item.description]
+    end
+  elseif item.kind == "config" then
+    -- "branch.<ブランチ名>.xxx" はブランチ名の部分を <name> にして引く。
+    local name = item.name or ""
+    body = M.config[name]
+    if not body then
+      local setting = name:match("^branch%..+%.([^.]+)$")
+      body = setting and M.config["branch.<name>." .. setting]
     end
   elseif item.cli then
     body = M.args[item.cli]
