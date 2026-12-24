@@ -29,6 +29,32 @@ local function yes_no(msg, default)
   return answer ~= nil and answer:sub(1, 1) == "y"
 end
 
+-- "&abort" のような選択肢を「(a)bort / (c)ontinue [a]」と横に並べて聞き、& の次の 1 文字を返す。
+-- Enter だけなら default 番目の選択肢、Esc で取り消したら nil。選択肢にない文字はもう一度聞く。
+-- swap ファイルの確認（config/swap_exists.lua）でも使う。
+function M.choose(msg, values, default)
+  local keys, labels = {}, {}
+  for i, value in ipairs(values) do
+    keys[i] = value:match("&(.)")
+    labels[i] = value:gsub("&(.)", "(%1)", 1)
+  end
+  local prompt = ("%s\n%s [%s] "):format(msg, table.concat(labels, " / "), keys[default])
+  while true do
+    local answer = ask(prompt)
+    if not answer then
+      return nil
+    end
+    if answer == "" then
+      return keys[default]
+    end
+    for _, key in ipairs(keys) do
+      if key:lower() == answer:sub(1, 1) then
+        return key
+      end
+    end
+  end
+end
+
 function M.setup()
   local input = require("neogit.lib.input")
 
@@ -40,27 +66,10 @@ function M.setup()
     return yes_no(msg, options and options.default or 2)
   end
 
-  -- "&abort" のような選択肢から選び、& の次の 1 文字を返す。
-  -- Enter や Esc は既定の選択肢。選択肢にない文字はもう一度聞く。
+  -- Esc で取り消したときも既定の選択肢にする
   function input.get_choice(msg, options)
-    local keys, labels = {}, {}
-    for i, value in ipairs(options.values) do
-      keys[i] = value:match("&(.)")
-      labels[i] = value:gsub("&(.)", "(%1)", 1)
-    end
-    local default = options.default
-    local prompt = ("%s\n%s [%s] "):format(msg, table.concat(labels, " / "), keys[default])
-    while true do
-      local answer = ask(prompt)
-      if not answer or answer == "" then
-        return keys[default]
-      end
-      for _, key in ipairs(keys) do
-        if key:lower() == answer:sub(1, 1) then
-          return key
-        end
-      end
-    end
+    local default = options.values[options.default]:match("&(.)")
+    return M.choose(msg, options.values, options.default) or default
   end
 end
 

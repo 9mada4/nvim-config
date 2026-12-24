@@ -1,5 +1,5 @@
 -- Run with: nvim --clean --headless -i NONE -l tests/swap-exists.lua
--- swap ファイルが見つかったときの警告と入力画面（lua/config/swap_exists.lua）を確かめる。
+-- swap ファイルが見つかったときの警告と入力欄（lua/config/swap_exists.lua）を確かめる。
 -- 状況の分け方、おすすめ、キーの受け取り方を見る。本物の画面は手元の nvim で確かめる。
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
 package.path = root .. "/lua/?.lua;" .. package.path
@@ -134,53 +134,54 @@ for _, state in ipairs(STATES) do
   check(texts[1] == "本紙.tex", state .. ": shows the file name")
   check(vim.startswith(texts[2], "…"), state .. ": shortens a long directory from the left")
   check(highlighted(warning, "SwapExistsAdviceKey") == plan.default, state .. ": the warning marks the key green")
-  -- 入力画面: 80 桁の画面では 1 行に並び、緑はおすすめのキーだけ
-  local input = swap.input_lines(plan, "", 75)
-  local rows, input_widest = text_of(input)
-  check(#rows == 2 and input_widest <= 75, state .. ": the choices fit in one row (" .. input_widest .. ")")
-  check(vim.endswith(rows[2], "[" .. plan.default .. "]  "), state .. ": ends with the default key: " .. rows[2])
-  check(
-    highlighted(input, "SwapExistsAdvice") == ("(%s),%s"):format(plan.default, plan.default),
-    state .. ": only the recommended key is green"
-  )
-  -- 狭い画面では、選択肢の途中で切らずに次の行に送る
-  local narrow, narrow_widest = text_of(swap.input_lines(plan, "", 33))
-  check(narrow_widest <= 34, state .. ": wraps in a narrow window (" .. narrow_widest .. ")")
-  for _, option in ipairs(plan.options) do
-    local whole = false
-    for _, row in ipairs(narrow) do
-      whole = whole or row:find("(" .. option.key .. ")" .. option.label, 1, true) ~= nil
-    end
-    check(whole, state .. ": " .. option.key .. " is not split")
-  end
 end
-local clean_rows = text_of(swap.input_lines(swap.plan("stale_clean", info(), false), "", 75))
-check(clean_rows[2] == "(d)swap を消す / (o)読み取り専用 / (q)やめる [d]  ", "side by side: " .. clean_rows[2])
 
--- キーの受け取り
-local function answer(state, keys)
-  local plan = swap.plan(state, info(), false)
-  vim.api.nvim_feedkeys(vim.keycode(keys), "t", false)
-  return swap.ask(plan, swap.warning_lines(plan, "/tmp/a.txt", info(), os.time(), false, 70))
+-- 入力欄に渡す文字。Neogit の確認と同じ形で、80 桁の画面に収まる
+local original_input = vim.fn.input
+local prompts, answers = {}, {}
+vim.fn.input = function(opts)
+  prompts[#prompts + 1] = opts.prompt
+  local answer = table.remove(answers, 1)
+  return answer == "<Esc>" and opts.cancelreturn or answer
 end
-check(answer("stale_dirty", "<CR><CR>") == "r", "Enter twice takes the recommendation")
-check(answer("stale_dirty", "<CR>o<CR>") == "o", "type a key, then Enter")
-check(answer("stale_dirty", "<CR>D<CR>") == "d", "upper case is accepted")
-check(answer("stale_dirty", "d<CR>") == "d", "a key on the warning is carried to the input")
-check(answer("stale_dirty", "do<CR>") == "o", "a carried key can be changed before Enter")
-check(answer("stale_dirty", "<CR>d<BS><CR>") == "r", "backspace clears the typed key")
-check(answer("stale_dirty", "xe<CR>e<CR>") == "r", "keys that are not offered are ignored")
-check(answer("alive", "d<CR>d<CR>") == "o", "delete is not offered while another nvim runs")
-check(answer("stale_clean", "<CR><CR>") == "d", "safe case: Enter twice deletes")
-check(answer("stale_clean", "<Esc>") == "q", "Esc on the warning")
-check(answer("stale_clean", "<CR>d<Esc>") == "q", "Esc on the input")
+
+-- warning_keys は警告で押すキー、... は入力欄で打つ文字（"" は何も打たずに Enter）
+local function answer(state, dirty, warning_keys, ...)
+  local plan = swap.plan(state, info({ dirty = dirty }), false)
+  prompts, answers = {}, { ... }
+  vim.api.nvim_feedkeys(vim.keycode(warning_keys), "t", false)
+  local choice = swap.ask(plan, swap.warning_lines(plan, "/tmp/a.txt", info(), os.time(), false, 70))
+  check(#answers == 0, state .. ": reads every answer")
+  return choice, plan
+end
+for _, state in ipairs(STATES) do
+  local choice, plan = answer(state, state == "stale_clean" and 0 or 1, "<CR>", "")
+  check(choice == option_of(plan, plan.default).choice, state .. ": Enter on both takes the recommendation")
+  local rows = vim.split(prompts[1], "\n")
+  -- noice の枠と余白（4 桁）と、打つ 1 文字の分を引く
+  check(#rows == 2 and vim.fn.strdisplaywidth(rows[2]) <= 75, state .. ": the choices fit in 80 columns")
+  check(vim.endswith(rows[2], "[" .. plan.default .. "] "), state .. ": ends with the default key: " .. rows[2])
+end
+
+check(answer("stale_clean", 0, "<CR>", "") == "d", "safe case: Enter twice deletes")
+check(prompts[1] == "どう開きますか？\n(d)swap を消す / (o)読み取り専用 / (q)やめる [d] ", "prompt: " .. prompts[1])
+check(answer("stale_dirty", 1, "<CR>", "o") == "o", "type a key, then Enter")
+check(answer("stale_dirty", 1, "<CR>", "D") == "d", "upper case is accepted")
+check(answer("stale_dirty", 1, "<CR>", "x", "") == "r", "asks again for a key that is not offered")
+check(answer("alive", 0, "<CR>", "d", "") == "o", "delete is not offered while another nvim runs")
+check(answer("stale_clean", 0, "do<CR>", "") == "d", "other keys on the warning are ignored")
+-- Esc はどちらの画面でも「開かずにやめる」。おすすめを選んだことにはしない
+check(answer("stale_clean", 0, "<Esc>") == "q" and #prompts == 0, "Esc on the warning")
+check(answer("stale_clean", 0, "<CR>", "<Esc>") == "q", "Esc on the input")
+vim.fn.input = original_input
+
 local floats = 0
 for _, win in ipairs(vim.api.nvim_list_wins()) do
   if vim.api.nvim_win_get_config(win).relative ~= "" then
     floats = floats + 1
   end
 end
-check(floats == 0, "both windows close after an answer")
+check(floats == 0, "the warning closes after an answer")
 
 -- 標準の「W325 を出してそのまま編集する」は外す
 check(#vim.api.nvim_get_autocmds({ event = "SwapExists" }) > 0, "Neovim has a default SwapExists handler")

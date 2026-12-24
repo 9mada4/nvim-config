@@ -1,17 +1,13 @@
 -- swap ファイルが見つかったとき (E325) の画面を、短い日本語の 2 画面に置き換える。
 --
 --   1. 警告     何が起きたかと、おすすめのキーを出す（橙の枠）
---   2. 入力画面 選択肢を横に並べ、キーを 1 文字打って Enter で決める（黄色の枠。Neogit の確認と同じ見た目と操作）
+--   2. 入力欄   Neogit の確認と同じ黄色の入力欄（config/neogit_confirm.lua）で、キーを 1 文字打って Enter
 --
 -- 標準の画面は英語の長い文章で、選択肢が右端で切れ、Enter は「読み取り専用」になっていた。
 -- ここでは swapinfo() で swap の持ち主を調べ、状況ごとにおすすめを変える。
--- おすすめは緑で表示し、入力画面で何も打たずに Enter を押したときもそれを選ぶ。
+-- おすすめは入力欄の既定（[d] など）にもなり、何も打たずに Enter を押すとそれを選ぶ。
 -- 保存していない変更が消えるもの（d）や同時編集になるもの（e）は、おすすめにしない。
 -- d をおすすめにするのは、保存していない変更が無いと分かっているときだけ。
---
--- 入力画面に vim.fn.input()（noice.nvim の黄色の入力欄）を使わないのは、
--- `nvim ファイル名` で開いたときはまだ noice が読み込まれていないため。
--- キーごとに色を変えることもできない。
 local M = {}
 
 local uv = vim.uv or vim.loop
@@ -94,7 +90,7 @@ end
 -- 状況ごとの説明と選択肢を作る。
 -- title: 警告の見出し（省くと「swap ファイルが残っています」）/ notes: 警告の説明
 -- advice: おすすめの説明（最初の「 key 」がおすすめのキー）/ hint: 補足
--- options: 入力画面の選択肢。横に並べるので label は短くする（80 桁に収める）
+-- options: 入力欄の選択肢。横に並べるので label は短くする（80 桁に収める）
 -- default: おすすめのキー（何も打たずに Enter でも選ばれる）
 function M.plan(state, info, file_newer)
   local o = { key = "o", label = "読み取り専用", choice = "o" }
@@ -192,9 +188,7 @@ local function fit(text, width)
   return "…" .. text
 end
 
--- 画面の 1 行は { {文字, 色}, ... } で表す。
-
--- 1 画面目: 警告
+-- 警告の行を作る。1 行は { {文字, 色}, ... } で表す。
 function M.warning_lines(plan, file, info, swap_time, file_newer, max_width)
   local lines = {
     { { fit(vim.fn.fnamemodify(file, ":t"), max_width), "SwapExistsFile" } },
@@ -206,7 +200,7 @@ function M.warning_lines(plan, file, info, swap_time, file_newer, max_width)
   end
   lines[#lines + 1] = {}
 
-  -- おすすめのキーだけ、入力画面と同じ目立つ緑にする
+  -- おすすめのキーは、背景も塗って目立たせる
   local from, to = plan.advice:find(" " .. plan.default .. " ", 1, true)
   lines[#lines + 1] = {
     { "→ " .. plan.advice:sub(1, from - 1), "SwapExistsAdvice" },
@@ -231,59 +225,35 @@ function M.warning_lines(plan, file, info, swap_time, file_newer, max_width)
   return lines
 end
 
--- 2 画面目: 入力画面。「(d)swap を消す / (o)読み取り専用 / (q)やめる [d] 」のように横に並べる。
--- 緑にするのは、おすすめのキーだけ。max_width に入らなければ、選択肢の切れ目で次の行に送る。
--- typed は打った文字（まだなら ""）
-function M.input_lines(plan, typed, max_width)
-  local text_hl, key_hl = "SwapExistsInputText", "SwapExistsAdvice"
-  local lines = { { { "どう開きますか？", text_hl } }, {} }
-  local used = 0
-  local function add(width, segments)
-    if used > 0 and used + width > max_width then
-      lines[#lines + 1] = {}
-      used = 0
-    end
-    vim.list_extend(lines[#lines], segments)
-    used = used + width
-  end
-  for i, option in ipairs(plan.options) do
-    local key = "(" .. option.key .. ")"
-    local rest = option.label .. (i < #plan.options and " / " or " ")
-    add(vim.fn.strdisplaywidth(key .. rest), {
-      { key, option.key == plan.default and key_hl or text_hl },
-      { rest, text_hl },
-    })
-  end
-  -- 最後の空白は、入力位置にカーソルを置くため
-  add(6, { { "[", text_hl }, { plan.default, key_hl }, { "] ", text_hl }, { typed, text_hl }, { " " } })
-  return lines
-end
-
 -- テーマに SwapExists* がないときの色（tokyonight では tokyonight.lua で上書きされる）
 local FALLBACK_LINKS = {
   Normal = "NormalFloat",
   WarnBorder = "DiagnosticWarn",
   WarnTitle = "DiagnosticWarn",
-  InputBorder = "DiagnosticWarn",
-  InputTitle = "DiagnosticWarn",
   File = "Title",
   Note = "Comment",
-  InputText = "Title",
   Advice = "DiagnosticOk",
   AdviceKey = "DiagnosticOk",
 }
 
 local ns = vim.api.nvim_create_namespace("swap_exists")
 
--- 浮動ウィンドウを開く（window があれば描き直す）。
+-- 警告を出して、Enter なら true、Esc なら false を返す。
 -- 現在のウィンドウは変えない。SwapExists の中ではバッファを切り替えられないため。
-local function draw(window, lines, opts)
-  local buf = window and window.buf or vim.api.nvim_create_buf(false, true)
-  local texts, marks, width = {}, {}, 0
+local function show_warning(plan, lines)
+  for name, link in pairs(FALLBACK_LINKS) do
+    vim.api.nvim_set_hl(0, "SwapExists" .. name, { default = true, link = link })
+  end
+  local title = (" ⚠ %s "):format(plan.title or "swap ファイルが残っています")
+  local footer = " Enter 次へ（選ぶ画面）  Esc 開かずにやめる "
+
+  local texts, marks = {}, {}
+  -- 枠の文字も切れない幅にする。画面が狭いときは折り返す
+  local width = math.max(vim.fn.strdisplaywidth(title), vim.fn.strdisplaywidth(footer)) + 2
   for row, line in ipairs(lines) do
     local text = " "
     for _, segment in ipairs(line) do
-      if segment[2] and segment[1] ~= "" then
+      if segment[2] then
         marks[#marks + 1] = { row - 1, #text, #text + #segment[1], segment[2] }
       end
       text = text .. segment[1]
@@ -291,24 +261,19 @@ local function draw(window, lines, opts)
     texts[row] = text
     width = math.max(width, vim.fn.strdisplaywidth(text) + 1)
   end
-  vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
-  vim.api.nvim_buf_set_lines(buf, 0, -1, false, texts)
-  for _, mark in ipairs(marks) do
-    vim.api.nvim_buf_set_extmark(buf, ns, mark[1], mark[2], { end_col = mark[3], hl_group = mark[4] })
-  end
-  if window then
-    return window
-  end
-
-  vim.bo[buf].bufhidden = "wipe"
-  -- 枠の文字も切れない幅にする。画面が狭いときは折り返す
-  width = math.max(width, vim.fn.strdisplaywidth(opts.title) + 2, vim.fn.strdisplaywidth(opts.footer or "") + 2, opts.min_width or 0)
   width = math.max(1, math.min(width, vim.o.columns - 4))
   local height = 0
   for _, text in ipairs(texts) do
     height = height + math.max(1, math.ceil(vim.fn.strdisplaywidth(text) / width))
   end
   height = math.max(1, math.min(height, vim.o.lines - 4))
+
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.bo[buf].bufhidden = "wipe"
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, texts)
+  for _, mark in ipairs(marks) do
+    vim.api.nvim_buf_set_extmark(buf, ns, mark[1], mark[2], { end_col = mark[3], hl_group = mark[4] })
+  end
   local win = vim.api.nvim_open_win(buf, false, {
     relative = "editor",
     row = math.max(0, math.floor((vim.o.lines - height) / 2) - 2),
@@ -317,103 +282,79 @@ local function draw(window, lines, opts)
     height = height,
     style = "minimal",
     border = "rounded",
-    title = opts.title,
+    title = title,
     title_pos = "center",
-    footer = opts.footer,
-    footer_pos = opts.footer and "right" or nil,
+    footer = footer,
+    footer_pos = "right",
     zindex = 250,
     focusable = false,
     noautocmd = true,
   })
   vim.wo[win].wrap = true
-  vim.wo[win].winhighlight = ("Normal:SwapExistsNormal,NormalFloat:SwapExistsNormal,FloatBorder:%s,FloatTitle:%s,FloatFooter:%s"):format(
-    opts.border_hl,
-    opts.title_hl,
-    opts.title_hl
-  )
-  return { buf = buf, win = win }
-end
+  vim.wo[win].winhighlight = table.concat({
+    "Normal:SwapExistsNormal",
+    "NormalFloat:SwapExistsNormal",
+    "FloatBorder:SwapExistsWarnBorder",
+    "FloatTitle:SwapExistsWarnTitle",
+    "FloatFooter:SwapExistsWarnTitle",
+  }, ",")
 
--- キーを 1 つ待つ。取り消し（Esc / Ctrl-C）は nil。
-local function read_key()
-  vim.cmd("redraw")
-  local ok, key = pcall(vim.fn.getcharstr)
-  if not ok or key == "\27" or key == "\3" then
-    return nil
-  end
-  return key
-end
-
-local function close(window)
-  pcall(vim.api.nvim_win_close, window.win, true)
-end
-
--- 警告を出す。Enter なら ""、選択肢のキーならその文字を返す（入力画面に打った状態で進む）。
-local function show_warning(plan, lines, keys)
-  local window = draw(nil, lines, {
-    title = (" ⚠ %s "):format(plan.title or "swap ファイルが残っています"),
-    footer = " Enter 次へ（選ぶ画面）  Esc 開かずにやめる ",
-    border_hl = "SwapExistsWarnBorder",
-    title_hl = "SwapExistsWarnTitle",
-  })
   local answer
-  repeat
-    local key = read_key()
-    if key == "\r" or key == "\n" then
-      answer = ""
-    elseif key and keys[key:lower()] then
-      answer = key:lower()
+  while answer == nil do
+    vim.cmd("redraw")
+    local ok, key = pcall(vim.fn.getcharstr)
+    if not ok or key == "\27" or key == "\3" then
+      answer = false
+    elseif key == "\r" or key == "\n" then
+      answer = true
     end
-  until answer or not key
-  close(window)
+  end
+  pcall(vim.api.nvim_win_close, win, true)
+  vim.cmd("redraw")
   return answer
 end
 
--- 入力画面を出す。1 文字打って Enter で決める。何も打たずに Enter ならおすすめ。
-local function show_input(plan, keys, typed)
-  local window
-  local choice
-  repeat
-    -- 枠と左右の余白の分を引く。タイトルと最小の幅は noice.nvim の入力欄に合わせる
-    window = draw(window, M.input_lines(plan, typed, vim.o.columns - 5), {
-      title = " Input ",
-      min_width = 60,
-      border_hl = "SwapExistsInputBorder",
-      title_hl = "SwapExistsInputTitle",
-    })
-    -- 入力位置にカーソルを出す（noice.nvim の入力欄と同じ方法）
-    local last = vim.api.nvim_buf_line_count(window.buf)
-    pcall(vim.api.nvim_win_set_cursor, window.win, { last, #vim.fn.getbufoneline(window.buf, last) - 1 })
-    vim.cmd("redraw")
-    pcall(vim.api.nvim__redraw, { win = window.win, cursor = true, flush = true })
-    local ok, key = pcall(vim.fn.getcharstr)
-    if not ok or key == "\27" or key == "\3" then
-      choice = "q"
-    elseif key == "\r" or key == "\n" then
-      choice = keys[typed ~= "" and typed or plan.default]
-    elseif key == vim.keycode("<BS>") or key == "\8" or key == "\127" or key == "\21" then
-      typed = ""
-    elseif keys[key:lower()] then
-      typed = key:lower()
+-- `nvim ファイル名` で起動したときは、ファイルを開く時点で noice.nvim がまだ動いていない。
+-- そのままだと入力欄が黄色の枠にならず、画面下のコマンドラインに出るので、先に動かす。
+-- noice は起動の途中だと準備を VimEnter まで遅らせるので、登録された処理をここで呼ぶ。
+-- うまくいかなくても、画面下のコマンドラインで同じように選べる。
+local function start_noice()
+  if vim.v.vim_did_enter == 1 or package.loaded["noice"] then
+    return
+  end
+  local ok, lazy = pcall(require, "lazy")
+  if not ok then
+    return
+  end
+  local known = {}
+  for _, autocmd in ipairs(vim.api.nvim_get_autocmds({ event = "VimEnter" })) do
+    known[autocmd.id or 0] = true
+  end
+  lazy.load({ plugins = { "noice.nvim" } })
+  for _, autocmd in ipairs(vim.api.nvim_get_autocmds({ event = "VimEnter" })) do
+    if autocmd.id and not known[autocmd.id] and type(autocmd.callback) == "function" then
+      vim.api.nvim_del_autocmd(autocmd.id)
+      autocmd.callback()
     end
-  until choice
-  close(window)
-  return choice
+  end
 end
 
--- 警告 → 入力画面の順に出し、選ばれた swapchoice を返す。
+-- 警告 → 入力欄の順に出し、選ばれた swapchoice を返す。どちらも Esc なら開かずにやめる。
 function M.ask(plan, warning)
-  for name, link in pairs(FALLBACK_LINKS) do
-    vim.api.nvim_set_hl(0, "SwapExists" .. name, { default = true, link = link })
+  if not show_warning(plan, warning) then
+    return "q"
   end
-  local keys = {}
-  for _, option in ipairs(plan.options) do
-    keys[option.key] = option.choice
+  pcall(start_noice)
+  local values, choices, default = {}, {}, nil
+  for i, option in ipairs(plan.options) do
+    values[i] = "&" .. option.key .. option.label
+    choices[option.key] = option.choice
+    if option.key == plan.default then
+      default = i
+    end
   end
-  local typed = show_warning(plan, warning, keys)
-  local choice = typed and show_input(plan, keys, typed) or "q"
-  vim.cmd("redraw")
-  return choice
+  local key = require("config.neogit_confirm").choose("どう開きますか？", values, default)
+  return key and choices[key] or "q"
 end
 
 -- SwapExists の本体。選ばれた swapchoice と、swap の状態を返す。
@@ -456,7 +397,7 @@ function M.setup()
 
   vim.api.nvim_create_autocmd("SwapExists", {
     group = vim.api.nvim_create_augroup("swap_exists_ja", { clear = true }),
-    desc = "swap ファイルが見つかったときの日本語の警告と入力画面",
+    desc = "swap ファイルが見つかったときの日本語の警告と入力欄",
     callback = function(args)
       -- UI が無い（--headless など）ときは、標準の動きに任せる
       if #vim.api.nvim_list_uis() == 0 then
