@@ -53,9 +53,11 @@ winget install -e --id GitHub.cli    # octo.nvim用
 winget install -e --id OpenJS.NodeJS.LTS
 winget install --source winget --exact --id tree-sitter.tree-sitter-cli
 winget install -e --id Anthropic.ClaudeCode    # Claude Code CLI
+winget install -e --id JohnMacFarlane.Pandoc    # Markdown から PDF への変換(md-pdf.nvim)用
 npm install -g @openai/codex    # Codex CLI（Node.js を入れたあとで実行）
 ```
 - Nodejsは管理者必要かも
+- TeX Live は winget に無いので、[公式のインストーラー](https://tug.org/texlive/windows.html)で入れる。LaTeX のビルド(latexmk、uplatex)と Markdown の PDF 化(lualatex)用
 
 ### macOS
 

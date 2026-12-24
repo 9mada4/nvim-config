@@ -21,7 +21,7 @@
 - `dvipdfmx`
 
 macOS は `brew install --cask mactex-no-gui` で全部入る (README の Install 手順に記載済み)。
-Windows は README に TeX の導入手順がまだない。TeX Live を入れて上の 4 つが PATH に通っていれば動く。
+Windows は TeX Live を公式のインストーラーで入れる (README の Install 手順に記載済み)。
 
 `biber` と `upmendex` も latexmk の設定には入っているが、起動時のチェック対象ではない。biblatex や索引を使う文書でだけ必要になる。
 
