@@ -40,50 +40,38 @@ if not os_config.is_windows then
   return
 end
 
-local uv = vim.uv or vim.loop
-if not uv or not uv.fs_stat then
+-- IME に「オフ」を Windows の API で直接伝える。外部コマンドもキーの割り当ても使わない。
+local ok, user32, imm32 = pcall(function()
+  local ffi = require("ffi")
+  ffi.cdef([[
+    void *GetForegroundWindow(void);
+    void *ImmGetDefaultIMEWnd(void *window);
+    intptr_t SendMessageTimeoutW(void *window, unsigned int message, uintptr_t wparam, intptr_t lparam,
+      unsigned int flags, unsigned int timeout_ms, uintptr_t *result);
+  ]])
+  return ffi.load("user32"), ffi.load("imm32")
+end)
+if not ok then
   return
 end
 
-local joinpath = vim.fs and vim.fs.joinpath or function(...)
-  return table.concat({ ... }, package.config:sub(1, 1))
-end
-
-local script = joinpath(vim.fn.stdpath("config"), "tools", "windows", "send-nonconvert.ps1")
-if not uv.fs_stat(script) then
-  return
-end
-
-local shell = nil
-if vim.fn.executable("powershell") == 1 then
-  shell = "powershell"
-elseif vim.fn.executable("pwsh") == 1 then
-  shell = "pwsh"
-else
-  return
-end
-
-local cmd = {
-  shell,
-  "-NoProfile",
-  "-NonInteractive",
-  "-ExecutionPolicy",
-  "Bypass",
-  "-File",
-  script,
-}
+local WM_IME_CONTROL, IMC_SETOPENSTATUS = 0x0283, 0x0006
+local SMTO_ABORTIFHUNG = 0x0002
 
 local group = vim.api.nvim_create_augroup("windows-ime-off", { clear = true })
-
-vim.api.nvim_create_autocmd("InsertLeave", {
+vim.api.nvim_create_autocmd({ "VimEnter", "FocusGained", "InsertLeave" }, {
   group = group,
-  desc = "Send NonConvert key to turn IME off on Windows",
+  desc = "Turn IME off on Windows",
   callback = function()
-    if vim.system then
-      vim.system(cmd, { text = true }, function() end)
+    if #vim.api.nvim_list_uis() == 0 then
       return
     end
-
-    vim.fn.jobstart(cmd)
+    -- IME の状態はターミナルのウィンドウが持っているので、手前のウィンドウに伝える
+    local window = user32.GetForegroundWindow()
+    local ime = window ~= nil and imm32.ImmGetDefaultIMEWnd(window) or nil
+    if ime ~= nil then
+      -- 相手が固まっていても、待つのは 0.1 秒まで
+      user32.SendMessageTimeoutW(ime, WM_IME_CONTROL, IMC_SETOPENSTATUS, 0, SMTO_ABORTIFHUNG, 100, nil)
+    end
   end,
 })

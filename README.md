@@ -218,25 +218,10 @@ python3 ~/.config/nvim/tools/macos/google-japanese-input/jj-esc.py --remove
 
 ### Windows
 
-Windows terminal Neovim では、InsertLeave 時に PowerShell で「無変換」キーを送信して IME OFF を行います。
+macOS と同じ 3 つのタイミング（`VimEnter` / `FocusGained` / `InsertLeave`）で、`lua/config/ime.lua` が IME をオフにします。
 
-- Script: `tools/windows/send-nonconvert.ps1`
-- Trigger: `InsertLeave` only
-- Scope: Windows only（Linux では何もしない）
-- Dependencies: PowerShell が必要
-- Not required: Python / `pynvim` / remote plugin / custom exe
-
-重要な前提:
-
-- Windows の IME 設定で「無変換」キーを「IME-オフ」に割り当ててください。
-- この割り当てをしていない場合、この機能は動きません。
-
-手動確認:
-
-```powershell
-powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\tools\windows\send-nonconvert.ps1
-```
-
+- Windows の API で、手前のウィンドウの IME に「オフ」を直接伝えます。追加のソフトも、「無変換」キーの割り当ても不要です。
+- 手動確認: 日本語入力をオンにして挿入モードで入力し、`Esc` を押すと「A」（英数）に戻ることを確認してください。
 - 既存の Hammerspoon 方式(legacy)はこちらを参照してください: [docs/hammerspoon-ime-terminal.md](docs/hammerspoon-ime-terminal.md)
 
 <h2 id="neogit"></h2>
