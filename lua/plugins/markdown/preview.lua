@@ -1,3 +1,6 @@
+-- PDF の文字。日本語を含む、その OS に最初から入っているフォントを使う
+local pdf_font = require("config.os").is_windows and "Yu Gothic" or "Hiragino Sans"
+
 return {
   {
     "iamcco/markdown-preview.nvim",
@@ -61,9 +64,9 @@ return {
     opts = {
       pdf_engine = "lualatex",
       fonts = {
-        main_font = "Hiragino Sans",
-        sans_font = "Hiragino Sans",
-        mono_font = "Hiragino Sans",
+        main_font = pdf_font,
+        sans_font = pdf_font,
+        mono_font = pdf_font,
       },
     },
     config = function(_, opts)
