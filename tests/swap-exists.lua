@@ -85,17 +85,18 @@ for _, state in ipairs(STATES) do
     local plan = swap.plan(state, info(), newer)
     local name = state .. (newer and " (newer)" or "")
     local default = option_of(plan, plan.default)
-    check(default and not default.caution, name .. ": the recommendation has no caution")
+    check(default ~= nil, name .. ": the recommendation is one of the choices")
     check(option_of(plan, "q") ~= nil, name .. ": can always quit")
     check(plan.advice:find(" " .. plan.default .. " でOKです", 1, true) ~= nil, name .. ": advice names the key")
-    -- 保存していない変更が消えるもの・同時編集になるものには注意書きを付ける
-    for _, option in ipairs(plan.options) do
-      if option.choice == "e" or (option.choice == "d" and state ~= "stale_clean") then
-        check(option.caution ~= nil, name .. ": " .. option.key .. " has a caution")
-      end
-    end
   end
 end
+-- 保存していない変更が消えるときは、選択肢の文字で分かるようにする
+local function delete_label(state, dirty)
+  return option_of(swap.plan(state, info({ dirty = dirty }), false), "d").label
+end
+check(delete_label("stale_clean", 0) == "swap を消す", "nothing to lose")
+check(delete_label("stale_dirty", 1) == "変更ごと消す", "deleting loses the changes")
+check(delete_label("foreign", 1) == "変更ごと消す", "other host: deleting loses the changes")
 check(not option_of(swap.plan("alive", info(), false), "d"), "running nvim: no delete")
 check(not option_of(swap.plan("stale_dirty", info(), false), "e"), "stale: no edit-anyway")
 
@@ -125,17 +126,36 @@ local function highlighted(lines, hl)
 end
 local long_file = "/Users/Kuma/GitHub/報告書/とても長いディレクトリ名のフォルダ/とても長いディレクトリ名のフォルダ/本紙.tex"
 for _, state in ipairs(STATES) do
-  local plan = swap.plan(state, info(), true)
+  -- 選択肢がいちばん長くなるのは、保存していない変更があるとき
+  local plan = swap.plan(state, info({ dirty = state == "stale_clean" and 0 or 1 }), true)
   local warning = swap.warning_lines(plan, long_file, info(), os.time(), true, 74)
   local texts, widest = text_of(warning)
   check(widest <= 76, state .. ": the warning fits in 80 columns (" .. widest .. ")")
   check(texts[1] == "本紙.tex", state .. ": shows the file name")
   check(vim.startswith(texts[2], "…"), state .. ": shortens a long directory from the left")
   check(highlighted(warning, "SwapExistsAdviceKey") == plan.default, state .. ": the warning marks the key green")
-  local input = swap.input_lines(plan, "")
-  check(select(2, text_of(input)) <= 76, state .. ": the input fits in 80 columns")
-  check(highlighted(input, "SwapExistsAdviceKey") == plan.default, state .. ": only the recommended key is green")
+  -- 入力画面: 80 桁の画面では 1 行に並び、緑はおすすめのキーだけ
+  local input = swap.input_lines(plan, "", 75)
+  local rows, input_widest = text_of(input)
+  check(#rows == 2 and input_widest <= 75, state .. ": the choices fit in one row (" .. input_widest .. ")")
+  check(vim.endswith(rows[2], "[" .. plan.default .. "]  "), state .. ": ends with the default key: " .. rows[2])
+  check(
+    highlighted(input, "SwapExistsAdvice") == ("(%s),%s"):format(plan.default, plan.default),
+    state .. ": only the recommended key is green"
+  )
+  -- 狭い画面では、選択肢の途中で切らずに次の行に送る
+  local narrow, narrow_widest = text_of(swap.input_lines(plan, "", 33))
+  check(narrow_widest <= 34, state .. ": wraps in a narrow window (" .. narrow_widest .. ")")
+  for _, option in ipairs(plan.options) do
+    local whole = false
+    for _, row in ipairs(narrow) do
+      whole = whole or row:find("(" .. option.key .. ")" .. option.label, 1, true) ~= nil
+    end
+    check(whole, state .. ": " .. option.key .. " is not split")
+  end
 end
+local clean_rows = text_of(swap.input_lines(swap.plan("stale_clean", info(), false), "", 75))
+check(clean_rows[2] == "(d)swap を消す / (o)読み取り専用 / (q)やめる [d]  ", "side by side: " .. clean_rows[2])
 
 -- キーの受け取り
 local function answer(state, keys)

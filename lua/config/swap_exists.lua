@@ -1,7 +1,7 @@
 -- swap ファイルが見つかったとき (E325) の画面を、短い日本語の 2 画面に置き換える。
 --
 --   1. 警告     何が起きたかと、おすすめのキーを出す（橙の枠）
---   2. 入力画面 キーを 1 文字打って Enter で決める（黄色の枠。Neogit の確認と同じ操作）
+--   2. 入力画面 選択肢を横に並べ、キーを 1 文字打って Enter で決める（黄色の枠。Neogit の確認と同じ見た目と操作）
 --
 -- 標準の画面は英語の長い文章で、選択肢が右端で切れ、Enter は「読み取り専用」になっていた。
 -- ここでは swapinfo() で swap の持ち主を調べ、状況ごとにおすすめを変える。
@@ -94,14 +94,18 @@ end
 -- 状況ごとの説明と選択肢を作る。
 -- title: 警告の見出し（省くと「swap ファイルが残っています」）/ notes: 警告の説明
 -- advice: おすすめの説明（最初の「 key 」がおすすめのキー）/ hint: 補足
--- options: 入力画面の選択肢。caution は何が起きるかの注意（赤で出す）
+-- options: 入力画面の選択肢。横に並べるので label は短くする（80 桁に収める）
 -- default: おすすめのキー（何も打たずに Enter でも選ばれる）
 function M.plan(state, info, file_newer)
-  local o = { key = "o", label = "読み取り専用で開く", choice = "o" }
-  local q = { key = "q", label = "開かずにやめる", choice = "q" }
-  local r = { key = "r", label = "復元して開く", choice = "r" }
-  local d = { key = "d", label = "swap を消して開く", choice = "d" }
-  local e = { key = "e", label = "そのまま編集する", choice = "e", caution = "片方の変更が消えるかも" }
+  local o = { key = "o", label = "読み取り専用", choice = "o" }
+  local q = { key = "q", label = "やめる", choice = "q" }
+  local r = { key = "r", label = "復元", choice = "r" }
+  local d = { key = "d", label = "swap を消す", choice = "d" }
+  local e = { key = "e", label = "編集", choice = "e" }
+  -- 保存していない変更が残っている swap を消すと、その変更も消える
+  if state ~= "unreadable" and info.dirty ~= 0 then
+    d.label = "変更ごと消す"
+  end
   local crashed = "前回の nvim が正常に終了しなかったので、swap が残っています。"
 
   if state == "stale_clean" then
@@ -114,10 +118,8 @@ function M.plan(state, info, file_newer)
   end
 
   if state == "stale_dirty" then
-    d.caution = "保存していない変更は消えます"
     if file_newer then
       -- 復元すると、swap の後に保存した内容を古い内容で上書きしてしまうかもしれない
-      r.caution = "古い内容に戻るかも"
       return {
         notes = {
           crashed,
@@ -153,9 +155,7 @@ function M.plan(state, info, file_newer)
     }
   end
 
-  d.caution = "保存していない変更があれば消えます"
   if state == "foreign" then
-    r.caution = "開いている途中の内容かも"
     return {
       title = "別の PC で開いているかもしれません",
       notes = {
@@ -231,27 +231,31 @@ function M.warning_lines(plan, file, info, swap_time, file_newer, max_width)
   return lines
 end
 
--- 2 画面目: 入力画面。typed は打った文字（まだなら ""）
-function M.input_lines(plan, typed)
-  local lines = {}
-  for _, option in ipairs(plan.options) do
-    local line
-    if option.key == plan.default then
-      line = {
-        { " " .. option.key .. " ", "SwapExistsAdviceKey" },
-        { "  " .. option.label .. "  ← おすすめ", "SwapExistsAdvice" },
-      }
-    else
-      line = { { " " .. option.key .. " ", "SwapExistsKey" }, { "  " .. option.label } }
-      if option.caution then
-        line[#line + 1] = { "（" .. option.caution .. "）", "SwapExistsCaution" }
-      end
+-- 2 画面目: 入力画面。「(d)swap を消す / (o)読み取り専用 / (q)やめる [d] 」のように横に並べる。
+-- 緑にするのは、おすすめのキーだけ。max_width に入らなければ、選択肢の切れ目で次の行に送る。
+-- typed は打った文字（まだなら ""）
+function M.input_lines(plan, typed, max_width)
+  local text_hl, key_hl = "SwapExistsInputText", "SwapExistsAdvice"
+  local lines = { { { "どう開きますか？", text_hl } }, {} }
+  local used = 0
+  local function add(width, segments)
+    if used > 0 and used + width > max_width then
+      lines[#lines + 1] = {}
+      used = 0
     end
-    lines[#lines + 1] = line
+    vim.list_extend(lines[#lines], segments)
+    used = used + width
   end
-  lines[#lines + 1] = {}
-  local typed_hl = typed == plan.default and "SwapExistsAdviceKey" or "SwapExistsKey"
-  lines[#lines + 1] = { { "> ", "SwapExistsInputTitle" }, { typed, typed_hl }, { " " } }
+  for i, option in ipairs(plan.options) do
+    local key = "(" .. option.key .. ")"
+    local rest = option.label .. (i < #plan.options and " / " or " ")
+    add(vim.fn.strdisplaywidth(key .. rest), {
+      { key, option.key == plan.default and key_hl or text_hl },
+      { rest, text_hl },
+    })
+  end
+  -- 最後の空白は、入力位置にカーソルを置くため
+  add(6, { { "[", text_hl }, { plan.default, key_hl }, { "] ", text_hl }, { typed, text_hl }, { " " } })
   return lines
 end
 
@@ -264,8 +268,7 @@ local FALLBACK_LINKS = {
   InputTitle = "DiagnosticWarn",
   File = "Title",
   Note = "Comment",
-  Key = "Special",
-  Caution = "DiagnosticError",
+  InputText = "Title",
   Advice = "DiagnosticOk",
   AdviceKey = "DiagnosticOk",
 }
@@ -299,7 +302,7 @@ local function draw(window, lines, opts)
 
   vim.bo[buf].bufhidden = "wipe"
   -- 枠の文字も切れない幅にする。画面が狭いときは折り返す
-  width = math.max(width, vim.fn.strdisplaywidth(opts.title) + 2, vim.fn.strdisplaywidth(opts.footer) + 2)
+  width = math.max(width, vim.fn.strdisplaywidth(opts.title) + 2, vim.fn.strdisplaywidth(opts.footer or "") + 2, opts.min_width or 0)
   width = math.max(1, math.min(width, vim.o.columns - 4))
   local height = 0
   for _, text in ipairs(texts) do
@@ -317,7 +320,7 @@ local function draw(window, lines, opts)
     title = opts.title,
     title_pos = "center",
     footer = opts.footer,
-    footer_pos = "right",
+    footer_pos = opts.footer and "right" or nil,
     zindex = 250,
     focusable = false,
     noautocmd = true,
@@ -371,15 +374,16 @@ local function show_input(plan, keys, typed)
   local window
   local choice
   repeat
-    window = draw(window, M.input_lines(plan, typed), {
-      title = " どう開きますか？ ",
-      footer = (" 1 文字打って Enter（そのまま Enter なら %s） "):format(plan.default),
+    -- 枠と左右の余白の分を引く。タイトルと最小の幅は noice.nvim の入力欄に合わせる
+    window = draw(window, M.input_lines(plan, typed, vim.o.columns - 5), {
+      title = " Input ",
+      min_width = 60,
       border_hl = "SwapExistsInputBorder",
       title_hl = "SwapExistsInputTitle",
     })
     -- 入力位置にカーソルを出す（noice.nvim の入力欄と同じ方法）
     local last = vim.api.nvim_buf_line_count(window.buf)
-    pcall(vim.api.nvim_win_set_cursor, window.win, { last, 3 + #typed })
+    pcall(vim.api.nvim_win_set_cursor, window.win, { last, #vim.fn.getbufoneline(window.buf, last) - 1 })
     vim.cmd("redraw")
     pcall(vim.api.nvim__redraw, { win = window.win, cursor = true, flush = true })
     local ok, key = pcall(vim.fn.getcharstr)
