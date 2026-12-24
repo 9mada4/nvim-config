@@ -9,7 +9,7 @@
 | [TeX](tex.md) | LaTeX のビルド、PDF の開き方、補完、トラブル対応 |
 | [draw.io](drawio.md) | Enter は nvim で編集、nvim-tree の `s` はブラウザかアプリで開く（`Spc d r` で切り替え） |
 | [行末コメントを揃える](align-comment.md) | Visual で選んだ行の行末コメントを、上にある行末コメントの列に揃える（`Space ;`） |
-| [swap ファイルが見つかったとき](swap-file.md) | 英語の E325 画面の代わりに、日本語の警告 → 黄色の入力欄を出す（迷ったら Enter を 2 回でおすすめ） |
+| [swap ファイルが見つかったとき](swap-file.md) | 英語の E325 画面の代わりに、日本語の警告を出し、そのあとに標準と同じ英語の入力欄を出す（警告に緑で出るキーを押せばよい） |
 | [プラグインの更新手順](plugin-update.md) | 月 1 回 `:Lazy update` して `lazy-lock.json` を commit、ほかの PC は `:Lazy restore` |
 
 関連ドキュメント:

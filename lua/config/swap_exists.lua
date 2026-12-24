@@ -1,11 +1,11 @@
 -- swap ファイルが見つかったとき (E325) の画面を、短い日本語の 2 画面に置き換える。
 --
 --   1. 警告     何が起きたかと、おすすめのキーを出す（橙の枠）
---   2. 入力欄   Neogit の確認と同じ黄色の入力欄（config/neogit_confirm.lua）で、キーを 1 文字打って Enter
+--   2. 入力欄   標準と同じ英語の 1 行（[O]pen Read-Only, (E)dit anyway, ...）を黄色の枠に出す
 --
--- 標準の画面は英語の長い文章で、選択肢が右端で切れ、Enter は「読み取り専用」になっていた。
+-- 標準の画面は英語の長い文章で、何を選べばよいか分からなかった。
 -- ここでは swapinfo() で swap の持ち主を調べ、状況ごとにおすすめを変える。
--- おすすめは入力欄の既定（[d] など）にもなり、何も打たずに Enter を押すとそれを選ぶ。
+-- 入力欄の並び・キー・既定は標準のまま。Enter は [O]（読み取り専用）で、おすすめとは限らない。
 -- 保存していない変更が消えるもの（d）や同時編集になるもの（e）は、おすすめにしない。
 -- d をおすすめにするのは、保存していない変更が無いと分かっているときだけ。
 local M = {}
@@ -87,29 +87,17 @@ local function stamp(time)
   return os.date("%m/%d %H:%M", time)
 end
 
--- 状況ごとの説明と選択肢を作る。
+-- 状況ごとの説明を作る。
 -- title: 警告の見出し（省くと「swap ファイルが残っています」）/ notes: 警告の説明
--- advice: おすすめの説明（最初の「 key 」がおすすめのキー）/ hint: 補足
--- options: 入力欄の選択肢。横に並べるので label は短くする（80 桁に収める）
--- default: おすすめのキー（何も打たずに Enter でも選ばれる）
+-- key: おすすめのキー / advice: おすすめの説明（最初の「 key 」を緑にする）/ hint: 補足
 function M.plan(state, info, file_newer)
-  local o = { key = "o", label = "読み取り専用", choice = "o" }
-  local q = { key = "q", label = "やめる", choice = "q" }
-  local r = { key = "r", label = "復元", choice = "r" }
-  local d = { key = "d", label = "swap を消す", choice = "d" }
-  local e = { key = "e", label = "編集", choice = "e" }
-  -- 保存していない変更が残っている swap を消すと、その変更も消える
-  if state ~= "unreadable" and info.dirty ~= 0 then
-    d.label = "変更ごと消す"
-  end
   local crashed = "前回の nvim が正常に終了しなかったので、swap が残っています。"
 
   if state == "stale_clean" then
     return {
       notes = { crashed, "保存していない変更はありません。" },
+      key = "d",
       advice = "安全なので、基本は d でOKです。swap を消して普通に開きます。",
-      options = { d, o, q },
-      default = "d",
     }
   end
 
@@ -120,20 +108,18 @@ function M.plan(state, info, file_newer)
         notes = {
           crashed,
           "保存していない変更が残っていますが、ファイルはそのあとに更新されています。",
-          "復元すると、古い内容に戻るかもしれません。",
+          "r（復元）だと古い内容に戻るかもしれず、d だと残っている変更が消えます。",
         },
+        key = "o",
         advice = "まずは o でOKです。読み取り専用で開くだけなので、何も消えません。",
         hint = "中身を見てから開き直して、r（復元）か d（消す）を選べます。",
-        options = { o, r, d, q },
-        default = "o",
       }
     end
     return {
-      notes = { crashed, "保存していない変更が残っています。" },
+      notes = { crashed, "保存していない変更が残っています。d を選ぶと、その変更は消えます。" },
+      key = "r",
       advice = "基本は r でOKです。保存していない変更を復元して開きます。",
       hint = "途中で英語の画面が出たら Enter。内容を確かめて :w で保存すれば完了です。",
-      options = { r, o, d, q },
-      default = "r",
     }
   end
 
@@ -144,24 +130,26 @@ function M.plan(state, info, file_newer)
         ("別の nvim (PID %s) が、このファイルを開いています。"):format(info.pid),
         "両方で編集すると、片方の変更が消えます。",
       },
+      key = "o",
       advice = "見るだけなら o でOKです。読み取り専用で開きます。",
       hint = "編集したいときは q でやめて、開いているほうの nvim で続けてください。",
-      options = { o, e, q },
-      default = "o",
     }
   end
 
   if state == "foreign" then
+    local notes = {
+      ("別の PC (%s) が、このファイルを開いているかもしれません。"):format(info.host or "?"),
+      "この PC からは、まだ開いているか確かめられません。",
+    }
+    if info.dirty ~= 0 then
+      notes[#notes + 1] = "保存していない変更があります。d を選ぶと、その変更は消えます。"
+    end
     return {
       title = "別の PC で開いているかもしれません",
-      notes = {
-        ("別の PC (%s) が、このファイルを開いているかもしれません。"):format(info.host or "?"),
-        "この PC からは、まだ開いているか確かめられません。",
-      },
+      notes = notes,
+      key = "o",
       advice = "基本は o でOKです。読み取り専用で開くだけなので、何も消えません。",
       hint = "編集したいときは q でやめて、その PC の nvim を閉じてから開いてください。",
-      options = { o, r, e, d, q },
-      default = "o",
     }
   end
 
@@ -170,10 +158,9 @@ function M.plan(state, info, file_newer)
       "swap ファイルが壊れているなどで、中身を読めません。",
       "保存していない変更があったかどうかは分かりません。",
     },
+    key = "o",
     advice = "まずは o でOKです。読み取り専用で開くだけなので、何も消えません。",
     hint = "ファイルの中身に問題が無ければ、開き直して d（消す）を選べます。",
-    options = { o, d, q },
-    default = "o",
   }
 end
 
@@ -201,7 +188,7 @@ function M.warning_lines(plan, file, info, swap_time, file_newer, max_width)
   lines[#lines + 1] = {}
 
   -- おすすめのキーは、背景も塗って目立たせる
-  local from, to = plan.advice:find(" " .. plan.default .. " ", 1, true)
+  local from, to = plan.advice:find(" " .. plan.key .. " ", 1, true)
   lines[#lines + 1] = {
     { "→ " .. plan.advice:sub(1, from - 1), "SwapExistsAdvice" },
     { plan.advice:sub(from, to), "SwapExistsAdviceKey" },
@@ -339,22 +326,29 @@ local function start_noice()
   end
 end
 
+-- 標準の画面と同じ選択肢（Neovim の memline.c と同じ文字と順番）。
+-- 別の nvim が開いているあいだは、標準と同じく「Delete it」を出さない。
+function M.choices(state)
+  local labels = { "&Open Read-Only", "&Edit anyway", "&Recover", "&Delete it", "&Quit", "&Abort" }
+  if state == "alive" then
+    table.remove(labels, 4)
+  end
+  return labels
+end
+
 -- 警告 → 入力欄の順に出し、選ばれた swapchoice を返す。どちらも Esc なら開かずにやめる。
-function M.ask(plan, warning)
+-- メッセージを付けて confirm() を呼ぶと、noice は水色の Confirm の枠に出す。
+-- 空にすると、標準の画面のあとに出ていたものと同じ黄色の枠に、選択肢の 1 行だけが出る。
+function M.ask(state, plan, warning)
   if not show_warning(plan, warning) then
     return "q"
   end
   pcall(start_noice)
-  local values, choices, default = {}, {}, nil
-  for i, option in ipairs(plan.options) do
-    values[i] = "&" .. option.key .. option.label
-    choices[option.key] = option.choice
-    if option.key == plan.default then
-      default = i
-    end
-  end
-  local key = require("config.neogit_confirm").choose("どう開きますか？", values, default)
-  return key and choices[key] or "q"
+  local labels = M.choices(state)
+  local ok, index = pcall(vim.fn.confirm, "", table.concat(labels, "\n"), 1)
+  -- 標準の画面では Esc を押すとそのまま編集が始まるので、ここでは「やめる」にする
+  local label = ok and labels[index]
+  return label and label:sub(2, 2):lower() or "q"
 end
 
 -- SwapExists の本体。選ばれた swapchoice と、swap の状態を返す。
@@ -369,7 +363,7 @@ function M.handle(swapname, file)
 
   local plan = M.plan(state, info, file_newer)
   local width = math.min(vim.o.columns - 6, 78)
-  return M.ask(plan, M.warning_lines(plan, file, info, swap_time, file_newer, width)), state
+  return M.ask(state, plan, M.warning_lines(plan, file, info, swap_time, file_newer, width)), state
 end
 
 -- 復元した内容を保存したら、古い swap は役目を終えている。残しておくと、次に開くたびにまたこの画面が出る。
@@ -412,8 +406,8 @@ function M.setup()
         return
       end
       vim.v.swapchoice = choice
-      -- 別の PC の swap は、まだ使われているかもしれないので消さない
-      if choice == "r" and state == "stale_dirty" then
+      -- 別の nvim や別の PC の swap は、まだ使われているかもしれないので消さない
+      if choice == "r" and (state == "stale_dirty" or state == "stale_clean") then
         remove_after_save(file, swapname)
       end
     end,

@@ -61,44 +61,45 @@ expect("stale_dirty", { host = "MacBookAir", pid = 0, dirty = 1 }, ctx(false, ni
 expect("alive", { host = "MacBookAir" }, ctx(true, true, true), "own swap dir, still running")
 
 -- おすすめ
-local function option_of(plan, key)
-  for _, option in ipairs(plan.options) do
-    if option.key == key then
-      return option
+local function key_of(state, newer)
+  return swap.plan(state, info(), newer).key
+end
+check(key_of("stale_clean", false) == "d", "unchanged stale swap: delete")
+check(key_of("stale_clean", true) == "d", "unchanged stale swap, newer file: delete")
+check(key_of("stale_dirty", false) == "r", "stale swap with changes: recover")
+check(key_of("stale_dirty", true) == "o", "file newer than swap: read-only")
+check(key_of("alive", false) == "o", "running nvim: read-only")
+check(key_of("foreign", false) == "o", "other host: read-only")
+check(key_of("unreadable", false) == "o", "unreadable: read-only")
+
+local function offers(state, key)
+  for _, label in ipairs(swap.choices(state)) do
+    if label:sub(1, 2):lower() == "&" .. key then
+      return true
     end
   end
+  return false
 end
-local function default_of(state, newer)
-  local plan = swap.plan(state, info(), newer)
-  return option_of(plan, plan.default)
-end
-check(default_of("stale_clean", false).choice == "d", "unchanged stale swap: delete")
-check(default_of("stale_clean", true).choice == "d", "unchanged stale swap, newer file: delete")
-check(default_of("stale_dirty", false).choice == "r", "stale swap with changes: recover")
-check(default_of("stale_dirty", true).choice == "o", "file newer than swap: read-only")
-check(default_of("alive", false).choice == "o", "running nvim: read-only")
-check(default_of("foreign", false).choice == "o", "other host: read-only")
-check(default_of("unreadable", false).choice == "o", "unreadable: read-only")
-
 for _, state in ipairs(STATES) do
   for _, newer in ipairs({ true, false }) do
     local plan = swap.plan(state, info(), newer)
     local name = state .. (newer and " (newer)" or "")
-    local default = option_of(plan, plan.default)
-    check(default ~= nil, name .. ": the recommendation is one of the choices")
-    check(option_of(plan, "q") ~= nil, name .. ": can always quit")
-    check(plan.advice:find(" " .. plan.default .. " でOKです", 1, true) ~= nil, name .. ": advice names the key")
+    check(offers(state, plan.key), name .. ": the input offers the recommended key")
+    check(plan.advice:find(" " .. plan.key .. " でOKです", 1, true) ~= nil, name .. ": advice names the key")
   end
 end
--- 保存していない変更が消えるときは、選択肢の文字で分かるようにする
-local function delete_label(state, dirty)
-  return option_of(swap.plan(state, info({ dirty = dirty }), false), "d").label
+check(not offers("alive", "d"), "running nvim: no delete, like Neovim")
+
+-- 入力欄の英語だけでは分からないので、d で変更が消えるときは警告に書く
+local function warns_delete(state, dirty, newer)
+  local notes = table.concat(swap.plan(state, info({ dirty = dirty }), newer).notes)
+  return notes:find("変更は消えます", 1, true) ~= nil or notes:find("変更が消えます", 1, true) ~= nil
 end
-check(delete_label("stale_clean", 0) == "swap を消す", "nothing to lose")
-check(delete_label("stale_dirty", 1) == "変更ごと消す", "deleting loses the changes")
-check(delete_label("foreign", 1) == "変更ごと消す", "other host: deleting loses the changes")
-check(not option_of(swap.plan("alive", info(), false), "d"), "running nvim: no delete")
-check(not option_of(swap.plan("stale_dirty", info(), false), "e"), "stale: no edit-anyway")
+check(not warns_delete("stale_clean", 0, false), "nothing to lose")
+check(warns_delete("stale_dirty", 1, false), "deleting loses the changes")
+check(warns_delete("stale_dirty", 1, true), "newer file: deleting loses the changes")
+check(warns_delete("foreign", 1, false), "other host: deleting loses the changes")
+check(not warns_delete("foreign", 0, false), "other host, nothing to lose")
 
 -- 表示
 local function text_of(lines)
@@ -126,54 +127,45 @@ local function highlighted(lines, hl)
 end
 local long_file = "/Users/Kuma/GitHub/報告書/とても長いディレクトリ名のフォルダ/とても長いディレクトリ名のフォルダ/本紙.tex"
 for _, state in ipairs(STATES) do
-  -- 選択肢がいちばん長くなるのは、保存していない変更があるとき
   local plan = swap.plan(state, info({ dirty = state == "stale_clean" and 0 or 1 }), true)
   local warning = swap.warning_lines(plan, long_file, info(), os.time(), true, 74)
   local texts, widest = text_of(warning)
   check(widest <= 76, state .. ": the warning fits in 80 columns (" .. widest .. ")")
   check(texts[1] == "本紙.tex", state .. ": shows the file name")
   check(vim.startswith(texts[2], "…"), state .. ": shortens a long directory from the left")
-  check(highlighted(warning, "SwapExistsAdviceKey") == plan.default, state .. ": the warning marks the key green")
+  check(highlighted(warning, "SwapExistsAdviceKey") == plan.key, state .. ": the warning marks the key green")
 end
 
--- 入力欄に渡す文字。Neogit の確認と同じ形で、80 桁の画面に収まる
-local original_input = vim.fn.input
-local prompts, answers = {}, {}
-vim.fn.input = function(opts)
-  prompts[#prompts + 1] = opts.prompt
-  local answer = table.remove(answers, 1)
-  return answer == "<Esc>" and opts.cancelreturn or answer
-end
-
--- warning_keys は警告で押すキー、... は入力欄で打つ文字（"" は何も打たずに Enter）
-local function answer(state, dirty, warning_keys, ...)
-  local plan = swap.plan(state, info({ dirty = dirty }), false)
-  prompts, answers = {}, { ... }
+-- 入力欄。標準の画面と同じ選択肢を confirm() に渡す
+local original_confirm = vim.fn.confirm
+local asked
+local function answer(state, warning_keys, index)
+  asked = nil
+  vim.fn.confirm = function(msg, choices, default)
+    asked = { msg = msg, choices = choices, default = default }
+    return index
+  end
+  local plan = swap.plan(state, info({ dirty = state == "stale_clean" and 0 or 1 }), false)
   vim.api.nvim_feedkeys(vim.keycode(warning_keys), "t", false)
-  local choice = swap.ask(plan, swap.warning_lines(plan, "/tmp/a.txt", info(), os.time(), false, 70))
-  check(#answers == 0, state .. ": reads every answer")
-  return choice, plan
+  local choice = swap.ask(state, plan, swap.warning_lines(plan, "/tmp/a.txt", info(), os.time(), false, 70))
+  vim.fn.confirm = original_confirm
+  return choice
 end
+local ALL = "&Open Read-Only\n&Edit anyway\n&Recover\n&Delete it\n&Quit\n&Abort"
 for _, state in ipairs(STATES) do
-  local choice, plan = answer(state, state == "stale_clean" and 0 or 1, "<CR>", "")
-  check(choice == option_of(plan, plan.default).choice, state .. ": Enter on both takes the recommendation")
-  local rows = vim.split(prompts[1], "\n")
-  -- noice の枠と余白（4 桁）と、打つ 1 文字の分を引く
-  check(#rows == 2 and vim.fn.strdisplaywidth(rows[2]) <= 75, state .. ": the choices fit in 80 columns")
-  check(vim.endswith(rows[2], "[" .. plan.default .. "] "), state .. ": ends with the default key: " .. rows[2])
+  -- 番号から swapchoice への対応。alive は Delete it が抜けるので 1 つずれる
+  local keys = state == "alive" and "oerqa" or "oerdqa"
+  for i = 1, #keys do
+    check(answer(state, "<CR>", i) == keys:sub(i, i), state .. ": choice " .. i .. " is " .. keys:sub(i, i))
+  end
+  check(asked.choices == (state == "alive" and ALL:gsub("&Delete it\n", "") or ALL), state .. ": same choices as Neovim")
+  check(asked.default == 1, state .. ": Enter is read-only, like Neovim")
+  check(asked.msg == "", state .. ": no message, so noice shows the yellow input")
 end
-
-check(answer("stale_clean", 0, "<CR>", "") == "d", "safe case: Enter twice deletes")
-check(prompts[1] == "どう開きますか？\n(d)swap を消す / (o)読み取り専用 / (q)やめる [d] ", "prompt: " .. prompts[1])
-check(answer("stale_dirty", 1, "<CR>", "o") == "o", "type a key, then Enter")
-check(answer("stale_dirty", 1, "<CR>", "D") == "d", "upper case is accepted")
-check(answer("stale_dirty", 1, "<CR>", "x", "") == "r", "asks again for a key that is not offered")
-check(answer("alive", 0, "<CR>", "d", "") == "o", "delete is not offered while another nvim runs")
-check(answer("stale_clean", 0, "do<CR>", "") == "d", "other keys on the warning are ignored")
--- Esc はどちらの画面でも「開かずにやめる」。おすすめを選んだことにはしない
-check(answer("stale_clean", 0, "<Esc>") == "q" and #prompts == 0, "Esc on the warning")
-check(answer("stale_clean", 0, "<CR>", "<Esc>") == "q", "Esc on the input")
-vim.fn.input = original_input
+check(answer("stale_clean", "do<CR>", 4) == "d", "other keys on the warning are ignored")
+-- Esc はどちらの画面でも「開かずにやめる」
+check(answer("stale_clean", "<Esc>", 4) == "q" and asked == nil, "Esc on the warning")
+check(answer("stale_clean", "<CR>", 0) == "q", "Esc on the input")
 
 local floats = 0
 for _, win in ipairs(vim.api.nvim_list_wins()) do
