@@ -1,5 +1,17 @@
+local is_windows = require("config.os").is_windows
+
 -- PDF の文字。日本語を含む、その OS に最初から入っているフォントを使う
-local pdf_font = require("config.os").is_windows and "Yu Gothic" or "Hiragino Sans"
+local pdf_font = is_windows and "Yu Gothic" or "Hiragino Sans"
+
+-- Windows の md-pdf.nvim は PDF を powershell.exe に渡して開くので、パスに空白や & があると開けない。
+-- 開くのは vim.ui.open で行い、プラグインには何もしないコマンド（where.exe）を実行させる。
+local pdf_path
+local function open_pdf_on_windows()
+  vim.schedule(function()
+    vim.ui.open(pdf_path)
+  end)
+  return "where.exe"
+end
 
 return {
   {
@@ -56,12 +68,14 @@ return {
       {
         "<leader>,",
         function()
+          pdf_path = vim.fn.expand("%:p:r") .. ".pdf"
           require("md-pdf").convert_md_to_pdf()
         end,
         desc = "Markdown preview",
       },
     },
     opts = {
+      preview_cmd = is_windows and open_pdf_on_windows or nil,
       pdf_engine = "lualatex",
       fonts = {
         main_font = pdf_font,
