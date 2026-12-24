@@ -60,6 +60,13 @@ expect("stale_clean", { host = "MacBookAir", pid = 0 }, ctx(false, nil, true), "
 expect("stale_dirty", { host = "MacBookAir", pid = 0, dirty = 1 }, ctx(false, nil, true), "own swap dir with changes")
 expect("alive", { host = "MacBookAir" }, ctx(true, true, true), "own swap dir, still running")
 
+-- PID のプログラム名。本物のプロセスで確かめる（Mac は ps、Windows は Neovim の API を使う）
+check(swap.process_is_vim(vim.fn.getpid()) == true, "this nvim is a vim")
+local other = vim.system(vim.fn.has("win32") == 1 and { "cmd.exe" } or { "cat" }, { stdin = true })
+check(swap.process_is_vim(other.pid) == false, "another program is not a vim")
+other:kill(15)
+other:wait()
+
 -- おすすめ
 local function key_of(state, newer)
   return swap.plan(state, info(), newer).key
@@ -147,6 +154,15 @@ for _, state in ipairs(STATES) do
   check(vim.startswith(texts[2], "…"), state .. ": shortens a long directory from the left")
   check(highlighted(warning, "SwapExistsAdviceKey") == plan.key, state .. ": the warning marks the key green")
 end
+
+-- swap の持ち主。Windows ではユーザー名が 0 になるので、PC の名前だけを出す
+local function owner_line(user)
+  local plan = swap.plan("stale_clean", info(), false)
+  local texts = text_of(swap.warning_lines(plan, "/tmp/a.txt", info({ user = user }), os.time(), false, 70))
+  return texts[#texts]
+end
+check(vim.endswith(owner_line("Kuma"), "(Kuma@kumada4)"), "owner: " .. owner_line("Kuma"))
+check(vim.endswith(owner_line("0"), "(kumada4)"), "owner without a name: " .. owner_line("0"))
 
 -- 入力欄。標準の画面と同じ選択肢を confirm() に渡す
 local original_confirm = vim.fn.confirm

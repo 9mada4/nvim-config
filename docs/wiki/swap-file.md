@@ -44,7 +44,7 @@
 
 ## 判定のしかた
 
-- **持ち主が動いているか**: `swapinfo()` の `pid` を見る（もう動いていなければ 0）。動いているのが vim 系でなければ、PID の使い回しとみなす。Windows では何のプログラムか確かめないので、「別の nvim が開いている」として扱う。
+- **持ち主が動いているか**: `swapinfo()` の `pid` を見る（もう動いていなければ 0）。動いているのが vim 系でなければ、PID の使い回しとみなす。プログラム名は Mac では `ps`、Windows では `nvim_get_proc()` で調べる。
 - **この PC の swap か**: Mac と Windows では、この PC の swap 置き場（`stdpath("state")/swap`）にあるものは、ホスト名が違っても自分の swap とみなす。Mac のホスト名はつないだネットワークで変わる（kumada4 では `kumada4.local` と `MacBookAir` の両方が記録されていた）ため。Linux ではホスト名だけで比べる（`.local` の有無と大文字小文字は無視）。
 - **ファイルのほうが新しいか**: 標準の `NEWER than swap file!` と同じく、ファイルと swap ファイルの更新時刻を比べる。
 

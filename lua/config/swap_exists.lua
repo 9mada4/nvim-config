@@ -43,9 +43,17 @@ local function process_alive(pid)
 end
 
 -- 生きているプロセスが vim 系か。PID は使い回されるので、別のプログラムなら swap は古いまま。
--- 確かめられなければ nil（Windows など）。
-local function process_is_vim(pid)
-  if vim.fn.has("win32") == 1 or vim.fn.executable("ps") ~= 1 then
+-- 確かめられなければ nil。
+function M.process_is_vim(pid)
+  if vim.fn.has("win32") == 1 then
+    -- Windows には ps が無いので、Neovim の API でプログラム名（nvim.exe など）を調べる
+    local ok, process = pcall(vim.api.nvim_get_proc, pid)
+    if not ok or type(process) ~= "table" or not process.name then
+      return nil
+    end
+    return process.name:lower():find("vim", 1, true) ~= nil
+  end
+  if vim.fn.executable("ps") ~= 1 then
     return nil
   end
   local out = vim.fn.system({ "ps", "-p", tostring(pid), "-o", "comm=" })
@@ -80,7 +88,7 @@ local function system_context(swapname)
     host = uv.os_gethostname(),
     own_swap = in_own_swap_dir(swapname),
     alive = process_alive,
-    is_vim = process_is_vim,
+    is_vim = M.process_is_vim,
   }
 end
 
@@ -203,7 +211,9 @@ function M.warning_lines(plan, file, info, swap_time, file_newer, max_width)
     lines[#lines + 1] = {}
     local text = "swap の更新: " .. stamp(swap_time)
     if info.user and info.host then
-      text = ("%s  (%s@%s)"):format(text, info.user, info.host)
+      -- Windows の Neovim はユーザー名の代わりに 0 を書くので、PC の名前だけを出す
+      local owner = info.user:find("^%d+$") and info.host or (info.user .. "@" .. info.host)
+      text = ("%s  (%s)"):format(text, owner)
     end
     lines[#lines + 1] = { { fit(text, max_width), "SwapExistsNote" } }
     if file_newer then
