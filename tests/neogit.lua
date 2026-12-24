@@ -301,6 +301,9 @@ local ok, failure = xpcall(function()
   local function editor(task)
     wait(function() return buffer("gitcommit") or task:done() end, "commit reaches editor or returns")
     check(buffer("gitcommit"), "normal gitcommit editor opens")
+    -- 編集画面を開いた直後（1ms 未満）に閉じると、Git 側の nvim がまだ起動の途中で終了の合図を受け取れず、
+    -- Windows では待ち続ける。人の操作では起きない速さなので、少しだけ待つ。
+    vim.wait(100, function() return false end)
     return buffer("gitcommit")
   end
   local function finish(task, buf, submit)
@@ -438,6 +441,8 @@ local ok, failure = xpcall(function()
   status_buf = status()
   wait(function() return vim.startswith(cursor_text(), "Unstaged changes") end,
     "initial cursor lands on the Unstaged changes header: " .. cursor_text())
+  -- Neogit も最初から見出しに置くので、カーソルの位置だけでは最初の更新が済んだか分からない。印が消えるまで待つ。
+  wait(function() return not vim.b[status_buf].nvim_config_neogit_initial_cursor end, "first refresh finishes")
   -- 最初の更新のあとはカーソルを動かさない（更新のたびに見出しへ戻さない）。
   -- （Neogit 自身が空行などをファイルの行に寄せるので、ファイルの行で確かめる。）
   vim.api.nvim_win_set_cursor(0, { 4, 0 })
