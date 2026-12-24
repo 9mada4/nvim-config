@@ -20,6 +20,7 @@ vim.opt.rtp:prepend(lazypath)
 require("lazy").setup(require("plugins.pluginlist"))
 
 require("config.options")
+require("config.ui_open")
 require("config.keymaps")
 require("config.commit_message").setup()
 require("config.ime")
