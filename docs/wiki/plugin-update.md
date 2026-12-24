@@ -18,6 +18,7 @@
 ## ほかの PC
 
 `git pull` したあと nvim で `:Lazy restore`。`:Lazy update` は実行しない（実行すると PC ごとにずれる）。
+新しいプラグインが増えていると、起動時の自動インストールで `lazy-lock.json` が手元の古い版に書き換わる。その場合は `git checkout lazy-lock.json` のあとに `:Lazy restore` する。
 
 ## 勝手に動かさないプラグイン（spec で commit 固定）
 

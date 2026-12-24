@@ -58,7 +58,7 @@ Spc mv             md 外部プレビュー
 ## TeX
 Spc tf             PDF を開く
 Spc tc             途中生成物を削除
-Spc to             保存後 PDF 自動オープン ON/OFF（初期は OFF）
+Spc to             保存後 PDF 自動オープン ON/OFF（初期は ON）
 ## drawio
 nvim-tree Enter    nvim で編集
 nvim-tree s        ブラウザかアプリで開く
