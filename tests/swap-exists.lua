@@ -1,6 +1,6 @@
 -- Run with: nvim --clean --headless -i NONE -l tests/swap-exists.lua
--- swap ファイルが見つかったときのダイアログ（lua/config/swap_exists.lua）を確かめる。
--- 状況の分け方、Enter の既定、キーの受け取り方を見る。本物の画面は手元の nvim で確かめる。
+-- swap ファイルが見つかったときの警告と入力画面（lua/config/swap_exists.lua）を確かめる。
+-- 状況の分け方、おすすめ、キーの受け取り方を見る。本物の画面は手元の nvim で確かめる。
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
 package.path = root .. "/lua/?.lua;" .. package.path
 
@@ -14,11 +14,13 @@ local function check(condition, message)
   end
 end
 
--- 調べるものを差し替えた ctx。alive は pid → true/false/nil、is_vim は pid → true/false/nil
-local function ctx(alive, is_vim)
+local STATES = { "unreadable", "alive", "foreign", "stale_clean", "stale_dirty" }
+
+-- 調べるものを差し替えた ctx。alive と is_vim は true / false / nil（確かめられない）
+local function ctx(alive, is_vim, own_swap)
   return {
-    pid = 100,
     host = "kumada4",
+    own_swap = own_swap or false,
     alive = function()
       return alive
     end,
@@ -33,100 +35,141 @@ local function info(fields)
 end
 
 -- 状況の分け方
-check(swap.classify({ error = "Cannot open file" }, ctx(false)) == "unreadable", "unreadable swap")
-check(swap.classify(nil, ctx(false)) == "unreadable", "no info")
-check(swap.classify(info({ pid = 100 }), ctx(true, true)) == "self", "own pid is self")
-check(swap.classify(info({ pid = 0 }), ctx(true, true)) == "stale_clean", "pid 0 is an exited nvim")
-check(swap.classify(info({ pid = 0, dirty = 1 }), ctx(true, true)) == "stale_dirty", "pid 0 with changes")
-check(swap.classify(info(), ctx(true, true)) == "alive", "running nvim")
-check(swap.classify(info(), ctx(true, nil)) == "alive", "running, cannot tell the program")
-check(swap.classify(info(), ctx(nil)) == "alive", "cannot tell if running => treated as alive")
-check(swap.classify(info(), ctx(false)) == "stale_clean", "dead and unchanged")
-check(swap.classify(info({ dirty = 1 }), ctx(false)) == "stale_dirty", "dead with changes")
-check(swap.classify(info({ dirty = 1 }), ctx(true, false)) == "stale_dirty", "pid reused by another program")
--- 「.local」の有無でホスト名が揺れても同じ PC として扱う
-check(swap.classify(info({ host = "kumada4.local" }), ctx(false)) == "stale_clean", "kumada4.local is kumada4")
-check(swap.classify(info({ host = "KUMADA4" }), ctx(false)) == "stale_clean", "host compare ignores case")
-check(swap.classify(info({ host = "Nlab28" }), ctx(false)) == "foreign", "other host")
-check(swap.classify(info({ host = "Nlab28", pid = 100 }), ctx(false)) == "foreign", "same pid on another host")
+local function expect(state, fields, context, message)
+  local got = swap.classify(fields and info(fields), context)
+  check(got == state, message .. ": " .. got)
+end
+expect("unreadable", { error = "Cannot open file" }, ctx(false), "unreadable swap")
+expect("unreadable", nil, ctx(false), "no info")
+expect("stale_clean", { pid = 0 }, ctx(true, true), "pid 0: the owner is gone")
+expect("stale_dirty", { pid = 0, dirty = 1 }, ctx(true, true), "pid 0 with changes")
+expect("alive", {}, ctx(true, true), "running nvim")
+expect("alive", { dirty = 1 }, ctx(true, true), "running nvim with changes")
+expect("alive", {}, ctx(true, nil), "running, cannot tell the program")
+expect("alive", {}, ctx(nil, nil), "cannot tell if running")
+expect("stale_clean", {}, ctx(false), "dead and unchanged")
+expect("stale_dirty", { dirty = 1 }, ctx(false), "dead with changes")
+expect("stale_dirty", { dirty = 1 }, ctx(true, false), "pid reused by another program")
+-- 「.local」の有無や大文字小文字が違っても同じ PC
+expect("stale_clean", { host = "kumada4.local" }, ctx(false), "kumada4.local is kumada4")
+expect("stale_clean", { host = "KUMADA4" }, ctx(false), "host compare ignores case")
+expect("foreign", { host = "Nlab28" }, ctx(false), "other host")
+expect("foreign", { host = "Nlab28", pid = 0 }, ctx(false), "other host: pid means nothing here")
+-- この PC の swap 置き場にあれば、ホスト名が変わっていても同じ PC（Mac はネットワークで変わる）
+expect("stale_clean", { host = "MacBookAir", pid = 0 }, ctx(false, nil, true), "own swap dir, renamed host")
+expect("stale_dirty", { host = "MacBookAir", pid = 0, dirty = 1 }, ctx(false, nil, true), "own swap dir with changes")
+expect("alive", { host = "MacBookAir" }, ctx(true, true, true), "own swap dir, still running")
 
--- Enter の既定: 変更が消える d / e は、どの状況でも既定にしない
-local function default_of(state, newer)
-  local plan = swap.plan(state, info(), newer)
+-- おすすめ
+local function option_of(plan, key)
   for _, option in ipairs(plan.options) do
-    if option.key == plan.default then
+    if option.key == key then
       return option
     end
   end
 end
-for _, state in ipairs({ "unreadable", "self", "alive", "foreign", "stale_clean", "stale_dirty" }) do
+local function default_of(state, newer)
+  local plan = swap.plan(state, info(), newer)
+  return option_of(plan, plan.default)
+end
+check(default_of("stale_clean", false).choice == "d", "unchanged stale swap: delete")
+check(default_of("stale_clean", true).choice == "d", "unchanged stale swap, newer file: delete")
+check(default_of("stale_dirty", false).choice == "r", "stale swap with changes: recover")
+check(default_of("stale_dirty", true).choice == "o", "file newer than swap: read-only")
+check(default_of("alive", false).choice == "o", "running nvim: read-only")
+check(default_of("foreign", false).choice == "o", "other host: read-only")
+check(default_of("unreadable", false).choice == "o", "unreadable: read-only")
+
+for _, state in ipairs(STATES) do
   for _, newer in ipairs({ true, false }) do
-    local default = default_of(state, newer)
-    check(default ~= nil, state .. ": default is one of the options")
-    if state ~= "stale_clean" then
-      check(default and default.choice ~= "d" and default.choice ~= "e", state .. ": default never loses changes")
+    local plan = swap.plan(state, info(), newer)
+    local name = state .. (newer and " (newer)" or "")
+    local default = option_of(plan, plan.default)
+    check(default and not default.caution, name .. ": the recommendation has no caution")
+    check(option_of(plan, "q") ~= nil, name .. ": can always quit")
+    check(plan.advice:find(" " .. plan.default .. " でOKです", 1, true) ~= nil, name .. ": advice names the key")
+    -- 保存していない変更が消えるもの・同時編集になるものには注意書きを付ける
+    for _, option in ipairs(plan.options) do
+      if option.choice == "e" or (option.choice == "d" and state ~= "stale_clean") then
+        check(option.caution ~= nil, name .. ": " .. option.key .. " has a caution")
+      end
     end
   end
 end
-check(default_of("stale_clean", false).choice == "d", "unchanged stale swap: Enter deletes it")
-check(default_of("stale_dirty", false).choice == "r", "stale swap with changes: Enter recovers")
-check(default_of("stale_dirty", true).choice == "o", "file newer than swap: Enter opens read-only")
-check(default_of("alive", false).choice == "o", "running nvim: Enter opens read-only")
-check(default_of("foreign", false).choice == "o", "other host: Enter opens read-only")
-check(default_of("unreadable", nil).choice == "o", "unreadable: Enter opens read-only")
+check(not option_of(swap.plan("alive", info(), false), "d"), "running nvim: no delete")
+check(not option_of(swap.plan("stale_dirty", info(), false), "e"), "stale: no edit-anyway")
 
--- 同時編集になる e は、動いている nvim があるときと別 PC のときだけ。消す d は動いている nvim のときは出さない
-local function has(state, key)
-  for _, option in ipairs(swap.plan(state, info(), false).options) do
-    if option.key == key then
-      return true
+-- 表示
+local function text_of(lines)
+  local texts, widest = {}, 0
+  for i, line in ipairs(lines) do
+    local text = ""
+    for _, segment in ipairs(line) do
+      text = text .. segment[1]
     end
+    texts[i] = text
+    widest = math.max(widest, vim.fn.strdisplaywidth(text))
   end
-  return false
+  return texts, widest
 end
-check(has("alive", "e") and not has("alive", "d"), "running nvim: no delete")
-check(has("self", "e") and not has("self", "d"), "own nvim: no delete")
-check(not has("stale_clean", "e") and not has("stale_dirty", "e"), "stale: no edit-anyway")
-for _, state in ipairs({ "unreadable", "self", "alive", "foreign", "stale_clean", "stale_dirty" }) do
-  check(has(state, "q"), state .. ": can always quit")
-end
-
--- 表示: 最も長い行でも、画面の幅 (80 桁) に収まる
-local long_file = "/Users/Kuma/GitHub/報告書/pe-pp-pyrolysis-tio2/とても長いディレクトリ名/とても長いファイル名のレポート.tex"
-for _, state in ipairs({ "unreadable", "self", "alive", "foreign", "stale_clean", "stale_dirty" }) do
-  local plan = swap.plan(state, info({ host = "とても長いホスト名.example.com" }), true)
-  local lines = swap.render(plan, long_file, info(), os.time(), true, 74)
-  local widest = 0
+local function highlighted(lines, hl)
+  local found = {}
   for _, line in ipairs(lines) do
-    widest = math.max(widest, vim.fn.strdisplaywidth(line))
+    for _, segment in ipairs(line) do
+      if segment[2] == hl then
+        found[#found + 1] = vim.trim(segment[1])
+      end
+    end
   end
-  check(widest <= 76, state .. ": dialog fits in 80 columns (" .. widest .. ")")
-  local text = table.concat(lines, "\n")
-  check(text:find("Enter", 1, true) ~= nil, state .. ": shows which choice Enter takes")
-  check(text:find("とても長いファイル名のレポート.tex", 1, true) ~= nil, state .. ": shows the file name")
+  return table.concat(found, ",")
+end
+local long_file = "/Users/Kuma/GitHub/報告書/とても長いディレクトリ名のフォルダ/とても長いディレクトリ名のフォルダ/本紙.tex"
+for _, state in ipairs(STATES) do
+  local plan = swap.plan(state, info(), true)
+  local warning = swap.warning_lines(plan, long_file, info(), os.time(), true, 74)
+  local texts, widest = text_of(warning)
+  check(widest <= 76, state .. ": the warning fits in 80 columns (" .. widest .. ")")
+  check(texts[1] == "本紙.tex", state .. ": shows the file name")
+  check(vim.startswith(texts[2], "…"), state .. ": shortens a long directory from the left")
+  check(highlighted(warning, "SwapExistsAdviceKey") == plan.default, state .. ": the warning marks the key green")
+  local input = swap.input_lines(plan, "")
+  check(select(2, text_of(input)) <= 76, state .. ": the input fits in 80 columns")
+  check(highlighted(input, "SwapExistsAdviceKey") == plan.default, state .. ": only the recommended key is green")
 end
 
--- キーの受け取り: 選択肢にないキーは無視、Enter は既定、Esc は q、大文字も受け付ける
-local function answer(plan, keys)
-  local lines, marks = swap.render(plan, "/tmp/a.txt", info(), os.time(), false, 70)
+-- キーの受け取り
+local function answer(state, keys)
+  local plan = swap.plan(state, info(), false)
   vim.api.nvim_feedkeys(vim.keycode(keys), "t", false)
-  local choice = swap.ask(plan, lines, marks)
-  return choice
+  return swap.ask(plan, swap.warning_lines(plan, "/tmp/a.txt", info(), os.time(), false, 70))
 end
-local stale = swap.plan("stale_dirty", info(), false)
-check(answer(stale, "<CR>") == "r", "Enter takes the default")
-check(answer(stale, "o") == "o", "o")
-check(answer(stale, "D") == "d", "upper case d")
-check(answer(stale, "<Esc>") == "q", "Esc quits")
-check(answer(stale, "e<CR>") == "r", "a key that is not offered is ignored")
-check(answer(swap.plan("alive", info(), false), "d<CR>") == "o", "delete is not offered while another nvim runs")
+check(answer("stale_dirty", "<CR><CR>") == "r", "Enter twice takes the recommendation")
+check(answer("stale_dirty", "<CR>o<CR>") == "o", "type a key, then Enter")
+check(answer("stale_dirty", "<CR>D<CR>") == "d", "upper case is accepted")
+check(answer("stale_dirty", "d<CR>") == "d", "a key on the warning is carried to the input")
+check(answer("stale_dirty", "do<CR>") == "o", "a carried key can be changed before Enter")
+check(answer("stale_dirty", "<CR>d<BS><CR>") == "r", "backspace clears the typed key")
+check(answer("stale_dirty", "xe<CR>e<CR>") == "r", "keys that are not offered are ignored")
+check(answer("alive", "d<CR>d<CR>") == "o", "delete is not offered while another nvim runs")
+check(answer("stale_clean", "<CR><CR>") == "d", "safe case: Enter twice deletes")
+check(answer("stale_clean", "<Esc>") == "q", "Esc on the warning")
+check(answer("stale_clean", "<CR>d<Esc>") == "q", "Esc on the input")
 local floats = 0
 for _, win in ipairs(vim.api.nvim_list_wins()) do
   if vim.api.nvim_win_get_config(win).relative ~= "" then
     floats = floats + 1
   end
 end
-check(floats == 0, "the dialog closes after an answer")
+check(floats == 0, "both windows close after an answer")
+
+-- 標準の「W325 を出してそのまま編集する」は外す
+check(#vim.api.nvim_get_autocmds({ event = "SwapExists" }) > 0, "Neovim has a default SwapExists handler")
+swap.setup()
+local groups = {}
+for _, autocmd in ipairs(vim.api.nvim_get_autocmds({ event = "SwapExists" })) do
+  groups[#groups + 1] = autocmd.group_name
+end
+check(table.concat(groups, ",") == "swap_exists_ja", "only our handler stays: " .. table.concat(groups, ","))
 
 if #failures > 0 then
   io.stderr:write(table.concat(failures, "\n") .. "\n")

@@ -201,6 +201,20 @@ return {
                     hl["ShortcutMemoKey" .. index] = { fg = color, bold = true }
                 end
 
+                -- swap ファイルの警告と入力画面（config/swap_exists.lua）。警告は橙、入力画面は Neogit の確認と同じ黄色。
+                -- おすすめは緑で、キーは背景も塗って目立たせる。
+                hl.SwapExistsNormal = { fg = memo_text, bg = memo_bg }
+                hl.SwapExistsWarnBorder = { fg = ng.orange, bg = memo_bg }
+                hl.SwapExistsWarnTitle = { fg = ng.orange, bg = memo_bg, bold = true }
+                hl.SwapExistsInputBorder = { fg = ng.yellow, bg = memo_bg }
+                hl.SwapExistsInputTitle = { fg = ng.yellow, bg = memo_bg, bold = true }
+                hl.SwapExistsFile = { fg = ng.blue, bold = true }
+                hl.SwapExistsNote = { fg = pick("#9aa5ce", "#5b6178") }
+                hl.SwapExistsKey = { fg = ng.yellow, bold = true }
+                hl.SwapExistsCaution = { fg = ng.red }
+                hl.SwapExistsAdvice = { fg = ng.green, bold = true }
+                hl.SwapExistsAdviceKey = { fg = pick("#1a1b26", "#ffffff"), bg = ng.green, bold = true }
+
                 -- 通常バッファのハイライトには alpha 透過が効かないため、
                 -- 背景差をかなり弱くして VSCode 風の薄い見え方に寄せる。
                 hl.CursorWord = {
