@@ -68,7 +68,8 @@ function M.html(xml, filename)
     "<!DOCTYPE html>",
     '<html><head><meta charset="utf-8">',
     "<title>" .. html_escape(filename) .. "</title>",
-    "<style>html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:0}</style>",
+    -- display:block が無いと iframe の下に隙間ができ、Windows では外側にもスクロールバーが出る
+    "<style>html,body,iframe{display:block;margin:0;padding:0;width:100%;height:100%;border:0}</style>",
     "</head><body>",
     '<iframe id="editor" src="' .. html_escape(EDITOR_URL) .. '"></iframe>',
     "<script>",
