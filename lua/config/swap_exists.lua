@@ -5,7 +5,8 @@
 --
 -- 標準の画面は英語の長い文章で、何を選べばよいか分からなかった。
 -- ここでは swapinfo() で swap の持ち主を調べ、状況ごとにおすすめを変える。
--- 入力欄の並び・キー・既定は標準のまま。Enter は [O]（読み取り専用）で、おすすめとは限らない。
+-- 入力欄の並び・キー・既定は標準のままで、おすすめのキーだけを緑にする。
+-- Enter は標準と同じ [O]（読み取り専用）で、おすすめとは限らない。
 -- 保存していない変更が消えるもの（d）や同時編集になるもの（e）は、おすすめにしない。
 -- d をおすすめにするのは、保存していない変更が無いと分かっているときだけ。
 local M = {}
@@ -336,6 +337,47 @@ function M.choices(state)
   return labels
 end
 
+-- 入力欄の行の中で、おすすめのキー（"(D)" や "[O]"）がある桁を返す。無ければ nil。
+function M.key_range(line, labels, key)
+  for i, label in ipairs(labels) do
+    if label:sub(2, 2):lower() == key then
+      -- confirm() は、既定（1 番目）のキーを [ ]、ほかを ( ) で囲む
+      local shown = (i == 1 and "[%s]%s" or "(%s)%s"):format(label:sub(2, 2), label:sub(3))
+      local from = line:find(shown, 1, true)
+      return from and from - 1, from and from + 2
+    end
+  end
+end
+
+-- 入力欄は noice が描くので、文字の色を直接は選べない。
+-- 画面を描くたびに呼ばれる処理を登録して、noice の枠の中のおすすめのキーにだけ緑を重ねる。
+-- 戻り値の関数を呼ぶと、登録を外す。noice が無いときは色が付かないだけで、同じように選べる。
+local function highlight_key(labels, key)
+  local input_ns = vim.api.nvim_create_namespace("swap_exists_input")
+  vim.api.nvim_set_decoration_provider(input_ns, {
+    on_win = function(_, _, buf)
+      if vim.bo[buf].filetype ~= "noice" then
+        return false
+      end
+      for row, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+        local from, to = M.key_range(line, labels, key)
+        if from then
+          vim.api.nvim_buf_set_extmark(buf, input_ns, row - 1, from, {
+            end_col = to,
+            hl_group = "SwapExistsAdvice",
+            priority = 5000, -- noice の文字色より上
+            ephemeral = true,
+          })
+        end
+      end
+      return false
+    end,
+  })
+  return function()
+    vim.api.nvim_set_decoration_provider(input_ns, {})
+  end
+end
+
 -- 警告 → 入力欄の順に出し、選ばれた swapchoice を返す。どちらも Esc なら開かずにやめる。
 -- メッセージを付けて confirm() を呼ぶと、noice は水色の Confirm の枠に出す。
 -- 空にすると、標準の画面のあとに出ていたものと同じ黄色の枠に、選択肢の 1 行だけが出る。
@@ -345,7 +387,9 @@ function M.ask(state, plan, warning)
   end
   pcall(start_noice)
   local labels = M.choices(state)
+  local clear_highlight = highlight_key(labels, plan.key)
   local ok, index = pcall(vim.fn.confirm, "", table.concat(labels, "\n"), 1)
+  clear_highlight()
   -- 標準の画面では Esc を押すとそのまま編集が始まるので、ここでは「やめる」にする
   local label = ok and labels[index]
   return label and label:sub(2, 2):lower() or "q"

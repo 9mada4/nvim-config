@@ -90,6 +90,18 @@ for _, state in ipairs(STATES) do
 end
 check(not offers("alive", "d"), "running nvim: no delete, like Neovim")
 
+-- 入力欄で緑にするところ。noice が出す行と同じ文字で確かめる
+local ROW = " [O]pen Read-Only, (E)dit anyway, (R)ecover, (D)elete it, (Q)uit, (A)bort: "
+local function green(line, state, key)
+  local from, to = swap.key_range(line, swap.choices(state), key)
+  return from and line:sub(from + 1, to)
+end
+check(green(ROW, "stale_clean", "d") == "(D)", "green: only the delete key")
+check(green(ROW, "stale_dirty", "r") == "(R)", "green: only the recover key")
+check(green(ROW, "foreign", "o") == "[O]", "green: only the read-only key")
+check(green((ROW:gsub("%(D%)elete it, ", "")), "alive", "o") == "[O]", "green: running nvim")
+check(green("local x = 1", "stale_clean", "d") == nil, "green: other lines stay as they are")
+
 -- 入力欄の英語だけでは分からないので、d で変更が消えるときは警告に書く
 local function warns_delete(state, dirty, newer)
   local notes = table.concat(swap.plan(state, info({ dirty = dirty }), newer).notes)
