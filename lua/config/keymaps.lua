@@ -26,6 +26,11 @@ vim.keymap.set("x", "<leader>;", function()
   require("config.align_comment").align_visual()
 end, { desc = "Align trailing comments to the one above" })
 
+-- ファイル全体から ^M（CR）を取り除く。Excel で保存した CSV など Spc cm
+vim.keymap.set("n", "<leader>cm", function()
+  require("config.remove_cr").remove()
+end, { desc = "Remove ^M (CR)" })
+
 -- 検索ハイライトをON/OFF
 vim.keymap.set("n", "<leader>h", function()
   vim.opt.hlsearch = not vim.opt.hlsearch:get()

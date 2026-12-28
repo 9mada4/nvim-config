@@ -66,6 +66,7 @@ Spc dr             開き先をブラウザ ⇄ アプリに切替（初期は�
 ## CSV
 Spc cv             表表示 ON/OFF（初期は OFF）
 Tab / Shift-Tab / Enter  セル移動（表表示 ON 時）
+Spc cm             ^M を取り除く（CSV 以外でも使える）
 
 # AI  Claude: Spc c_   Codex: Spc x_
 Spc cc / xc        開閉
