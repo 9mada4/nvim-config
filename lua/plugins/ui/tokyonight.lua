@@ -218,8 +218,9 @@ return {
                     sp = pick("#46537a", c.dark3),
                 }
 
-                -- nvim-cmp の補完ウィンドウの枠
+                -- blink.cmp の補完ウィンドウの枠と、候補の右に出す説明
                 hl.CmpBorderWhite = { fg = pick("#ffffff", c.dark3), bg = "NONE" }
+                hl.BlinkCmpLabelDescription = { fg = c.comment }
 
                 -- reposcope の clone 進捗ウィンドウ
                 local reposcope_bg = pick("#1b2133", c.bg_dark)

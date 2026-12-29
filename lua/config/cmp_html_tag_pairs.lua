@@ -110,16 +110,8 @@ local function build_details_summary_insert_text()
   return "details><summary>${1}</summary>\n$0\n\n</details>"
 end
 
-function source:new()
-  return setmetatable({}, { __index = self })
-end
-
 function source:is_available()
   return vim.bo.filetype == "markdown" or vim.bo.filetype == "html"
-end
-
-function source:get_debug_name()
-  return "html_tag_pairs"
 end
 
 function source:get_trigger_characters()
@@ -127,11 +119,11 @@ function source:get_trigger_characters()
 end
 
 function source:complete(params, callback)
-  local line = params.context.cursor_before_line
+  local line = params.before
   local prefix = line:match("<([%w-]*)$")
 
   if prefix == nil then
-    callback({ items = {}, isIncomplete = false })
+    callback({ items = {} })
     return
   end
 
@@ -158,19 +150,9 @@ function source:complete(params, callback)
     end
   end
 
-  callback({ items = items, isIncomplete = false })
+  callback({ items = items })
 end
 
-function M.register()
-  local cmp = require("cmp")
-
-  for _, registered in ipairs(cmp.get_registered_sources()) do
-    if registered.name == "html_tag_pairs" then
-      return
-    end
-  end
-
-  cmp.register_source("html_tag_pairs", source:new())
-end
+M.new = require("config.cmp_source").provider(source).new
 
 return M

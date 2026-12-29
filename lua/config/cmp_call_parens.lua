@@ -5,6 +5,8 @@ local M = {}
 
 local ns = vim.api.nvim_create_namespace("cmp_call_parens")
 local pending = {}
+-- 候補 → LSP に問い合わせて詳しくした候補（シグネチャは問い合わせないと分からない言語が多い）
+local resolved_items = setmetatable({}, { __mode = "k" })
 
 local IGNORED_PARAMS = { self = true, cls = true, this = true, void = true }
 local FUNCTION_KINDS = { [2] = true, [3] = true } -- Method, Function
@@ -96,12 +98,12 @@ local function clear(bufnr)
   end
 end
 
----cmp の confirm_done。確定した関数名の直後に目印を置き、シグネチャを調べておく。
-function M.on_confirm_done(event)
-  local entry = event.entry
+---候補を確定した直後に呼ぶ。関数名の直後に目印を置き、引数がないかを調べておく。
+---@param item table|nil 確定した候補（blink.cmp の get_selected_item() で得たもの）
+function M.on_accept(item)
   local bufnr = vim.api.nvim_get_current_buf()
   clear(bufnr)
-  if not entry or not FUNCTION_KINDS[entry:get_completion_item().kind] then
+  if not item or not FUNCTION_KINDS[item.kind] then
     return
   end
 
@@ -111,21 +113,28 @@ function M.on_confirm_done(event)
     return
   end
 
-  local record = {
+  pending[bufnr] = {
     mark = vim.api.nvim_buf_set_extmark(bufnr, ns, row - 1, col, {}),
     name = name,
+    item = item,
+    no_args = M.takes_no_args(resolved_items[item] or item, name),
   }
-  pending[bufnr] = record
+end
 
-  local function update()
-    if pending[bufnr] == record then
-      record.no_args = M.takes_no_args(entry:get_completion_item(), name)
+---blink.cmp の lsp プロバイダーの override.resolve。詳しくした候補を覚えておく。
+---確定のあとに届いたときは、目印のほうも更新する。
+function M.resolve(source, item, callback)
+  return source:resolve(item, function(resolved)
+    if resolved then
+      resolved_items[item] = resolved
+      for _, record in pairs(pending) do
+        if record.item == item and record.no_args == nil then
+          record.no_args = M.takes_no_args(resolved, record.name)
+        end
+      end
     end
-  end
-  update()
-  if record.no_args == nil then
-    entry:resolve(update)
-  end
+    callback(resolved)
+  end)
 end
 
 ---( を打つ直前に呼ぶ。確定直後の引数なし関数なら true（このときは () の外にカーソルを置く）。
@@ -150,8 +159,7 @@ function M.consume(bufnr)
   return false
 end
 
-function M.setup(cmp)
-  cmp.event:on("confirm_done", M.on_confirm_done)
+function M.setup()
   vim.api.nvim_create_autocmd("InsertLeave", {
     group = vim.api.nvim_create_augroup("cmp-call-parens", { clear = true }),
     callback = function(args)

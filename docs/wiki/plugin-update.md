@@ -11,6 +11,7 @@
 4. 動作確認する
    - `nvim --clean --headless -i NONE -l tests/editing-pairs.lua`
    - `nvim --clean --headless -i NONE -l tests/string-words.lua`
+   - `nvim --clean --headless -i NONE -l tests/completion.lua`（補完メニュー。20 秒ほどかかる）
 5. 問題なければ `lazy-lock.json` を commit して push
 
 壊れたら `:Lazy restore` で `lazy-lock.json` の状態に戻せる（または `git checkout lazy-lock.json` のあと `:Lazy restore`）。

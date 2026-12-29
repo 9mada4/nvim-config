@@ -166,6 +166,10 @@ local function environment_item(name)
   }
 end
 
+local function environment_argument_prefix(line)
+  return line:match("\\begin%{([%w*%-]*)$") or line:match("\\end%{([%w*%-]*)$")
+end
+
 local function complete_environments(prefix)
   local items = {}
   local lower_prefix = prefix:lower()
@@ -256,16 +260,16 @@ local function path_item(path_prefix, name, fs_type, filter_text, text_edit_rang
 end
 
 local function workspace_path_text_edit_range(params, path_prefix, path_suffix)
-  local cursor = params.context.cursor
+  local cursor = params.cursor
 
   return {
     start = {
       line = cursor.row - 1,
-      character = cursor.col - 1 - #path_prefix,
+      character = cursor.col - #path_prefix,
     },
     ["end"] = {
       line = cursor.row - 1,
-      character = cursor.col - 1 + #path_suffix,
+      character = cursor.col + #path_suffix,
     },
   }
 end
@@ -947,8 +951,8 @@ local function label_matches_prefix(label, prefix)
 end
 
 local function label_item(spec, params, prefix)
-  local cursor = params.context.cursor
-  local start_character = cursor.col - 1 - #prefix
+  local cursor = params.cursor
+  local start_character = cursor.col - #prefix
 
   return {
     label = spec.label,
@@ -968,7 +972,7 @@ local function label_item(spec, params, prefix)
         },
         ["end"] = {
           line = cursor.row - 1,
-          character = cursor.col - 1,
+          character = cursor.col,
         },
       },
       newText = spec.label,
@@ -979,7 +983,7 @@ end
 local function complete_labels(params, prefix)
   local items = {}
 
-  for _, spec in ipairs(collect_project_labels(params.context.bufnr)) do
+  for _, spec in ipairs(collect_project_labels(params.bufnr)) do
     if label_matches_prefix(spec.label, prefix) then
       table.insert(items, label_item(spec, params, prefix))
     end
@@ -993,8 +997,8 @@ local function complete_labels(params, prefix)
 end
 
 local function citation_item(spec, params, prefix)
-  local cursor = params.context.cursor
-  local start_character = cursor.col - 1 - #prefix
+  local cursor = params.cursor
+  local start_character = cursor.col - #prefix
 
   return {
     label = spec.label,
@@ -1014,7 +1018,7 @@ local function citation_item(spec, params, prefix)
         },
         ["end"] = {
           line = cursor.row - 1,
-          character = cursor.col - 1,
+          character = cursor.col,
         },
       },
       newText = spec.label,
@@ -1025,7 +1029,7 @@ end
 local function complete_citations(params, prefix)
   local items = {}
 
-  for _, spec in ipairs(collect_project_bib_keys(params.context.bufnr)) do
+  for _, spec in ipairs(collect_project_bib_keys(params.bufnr)) do
     if label_matches_prefix(spec.label, prefix) then
       table.insert(items, citation_item(spec, params, prefix))
     end
@@ -1038,21 +1042,8 @@ local function complete_citations(params, prefix)
   return items
 end
 
-function source:new()
-  return setmetatable({}, { __index = self })
-end
-
 function source:is_available()
   return vim.bo.filetype == "tex" or vim.bo.filetype == "plaintex" or vim.bo.filetype == "latex"
-end
-
-function source:get_debug_name()
-  return "tex_commands"
-end
-
-function source:get_position_encoding_kind()
-  -- Completion ranges use Neovim byte columns, including after Japanese text.
-  return "utf-8"
 end
 
 function source:get_trigger_characters()
@@ -1060,49 +1051,48 @@ function source:get_trigger_characters()
 end
 
 function source:complete(params, callback)
-  local line = params.context.cursor_before_line
+  local line = params.before
 
   local label_prefix = reference_argument_prefix(line)
 
   if label_prefix ~= nil then
-    callback({ items = complete_labels(params, label_prefix), isIncomplete = false })
+    callback({ items = complete_labels(params, label_prefix) })
     return
   end
 
   local citation_prefix = citation_argument_prefix(line)
 
   if citation_prefix ~= nil then
-    callback({ items = complete_citations(params, citation_prefix), isIncomplete = false })
+    callback({ items = complete_citations(params, citation_prefix) })
     return
   end
 
   if line:match("%$$") and is_opening_math_dollar(line) then
-    callback({ items = { math_rm_item() }, isIncomplete = false })
+    callback({ items = { math_rm_item() } })
     return
   end
 
   local path_prefix, allowed_extensions = workspace_file_path_prefix(line)
 
   if path_prefix ~= nil then
-    local path_suffix = workspace_path_suffix(params.context.cursor_after_line or "")
+    local path_suffix = workspace_path_suffix(params.after)
     callback({
       items = complete_workspace_paths(params, path_prefix, path_suffix, allowed_extensions),
-      isIncomplete = false,
     })
     return
   end
 
-  local environment_prefix = line:match("\\begin%{([%w*%-]*)$") or line:match("\\end%{([%w*%-]*)$")
+  local environment_prefix = environment_argument_prefix(line)
 
   if environment_prefix ~= nil then
-    callback({ items = complete_environments(environment_prefix), isIncomplete = false })
+    callback({ items = complete_environments(environment_prefix) })
     return
   end
 
   local prefix = line:match("\\([%a]*)$")
 
   if prefix == nil then
-    callback({ items = {}, isIncomplete = false })
+    callback({ items = {} })
     return
   end
 
@@ -1114,19 +1104,14 @@ function source:complete(params, callback)
     end
   end
 
-  callback({ items = items, isIncomplete = false })
+  callback({ items = items })
 end
 
-function M.register()
-  local cmp = require("cmp")
+M.new = require("config.cmp_source").provider(source).new
 
-  for _, registered in ipairs(cmp.get_registered_sources()) do
-    if registered.name == "tex_commands" then
-      return
-    end
-  end
-
-  cmp.register_source("tex_commands", source:new())
+---\begin{ や \end{ の中なら候補に出す環境名の一覧、それ以外では空の表。
+function M.environment_candidates(line)
+  return environment_argument_prefix(line) and environment_names or {}
 end
 
 function M.is_reference_context(line)

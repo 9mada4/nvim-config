@@ -66,8 +66,8 @@ return {
           filetypes = {
             "NvimTree",
             "TelescopePrompt",
-            "cmp_docs",
-            "cmp_menu",
+            "blink-cmp-documentation",
+            "blink-cmp-menu",
             "dropbar_menu",
             "dropbar_menu_fzf",
             "lazy",

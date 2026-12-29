@@ -335,10 +335,12 @@ Neogit は別タブで開くため、そこでコミットやプッシュをす�
 nvim --clean --headless -i NONE -l tests/nvim-tree-git-sync.lua
 ```
 
-引用符で包む入力（`"` `` ` `` `「` `『`）、引数なし関数の `()`、補完メニューの Tab 選択とヒントは nvim-autopairs と nvim-cmp に合わせて動かしています。`:Lazy update` のあとは次のテストで壊れていないか確かめます。
+引用符で包む入力（`"` `` ` `` `「` `『`）と引数なし関数の `()` は nvim-autopairs に、補完メニュー（[wiki](docs/wiki/completion.md)）は blink.cmp に合わせて動かしています。`:Lazy update` のあとは次のテストで壊れていないか確かめます。
 
 ```zsh
 nvim --clean --headless -i NONE -l tests/editing-pairs.lua
+nvim --clean --headless -i NONE -l tests/string-words.lua
+nvim --clean --headless -i NONE -l tests/completion.lua
 ```
 
 `>>` `<<` と Visual の `<` `>` は `#` で始まるコメント行もずらせます（`smartindent` を OFF にしているため）。インデント設定を変えたあとは次のテストで確かめます。

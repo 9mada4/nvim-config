@@ -1,14 +1,12 @@
--- 文字列（" ' `）の中で、バッファにある文字列リテラルと識別子を補完候補に出す nvim-cmp ソース。
+-- 文字列（" ' `）の中で、バッファにある文字列リテラルと識別子を補完候補に出す。
 --   family["Ea|"]          → Ea_J_mol（ほかの場所の "Ea_J_mol" から）
 --   family["|"]            → [ の直後で引用符を開いた時点で一覧を出す（.get(" も同じ）
---   require("config.cm|")  → config.cmp_footer_hint など
+--   require("config.cm|")  → config.cmp_menu_window など
 --   open(p, encoding="|")  → utf-8 / utf-8-sig / cp932 など決まった値（Python の encoding= のとき）
 -- LSP は文字列の中ではほとんど候補を返さないので、その穴を埋める。
 -- 三連引用符（docstring など）・コメント・空白を含む文章の文字列の中では出さない。
 -- Markdown など文章のファイルでは ` の中（インラインコード）だけを対象にする。
 local M = {}
-
-M.name = "string_words"
 
 -- ' を文字列に使わない言語（Rust の 'a、Lisp の 'sym など）は " だけ
 local DOUBLE_ONLY = {
@@ -251,50 +249,44 @@ end
 
 local source = {}
 
-function source.new()
-  return setmetatable({}, { __index = source })
-end
-
-function source:get_debug_name()
-  return M.name
-end
-
 function source:get_keyword_pattern()
   return M.keyword_pattern
 end
 
 function source:get_trigger_characters()
-  return { '"', "'", "`" }
+  -- . と / は「config.cm」「Fig/a」のように続けて打つときに、一覧を出し直すため
+  return { '"', "'", "`", ".", "/" }
 end
 
 function source:complete(params, callback)
-  local bufnr = vim.api.nvim_get_current_buf()
-  local before = params.context.cursor_before_line
+  local bufnr = params.bufnr
+  local before = params.before
   local filetype = vim.bo[bufnr].filetype
   local context = M.context(before, filetype, vim.bo[bufnr].commentstring)
   if not context then
-    return callback({ items = {}, isIncomplete = false })
+    return callback({ items = {} })
   end
 
   -- 空白を含む文字列は文章（メッセージなど）なので出さない。キーや名前を書くときだけにする
   if context.content:find("%s") then
-    return callback({ items = {}, isIncomplete = false })
+    return callback({ items = {} })
   end
 
-  local typed = before:sub(params.offset)
+  local typed = params.typed
   if typed == "" and not M.wants_list_on_open(before, context, filetype) then
-    return callback({ items = {}, isIncomplete = false })
+    return callback({ items = {} })
   end
 
   local items, seen = {}, {}
-  local kinds = require("cmp").lsp.CompletionItemKind
+  local kinds = vim.lsp.protocol.CompletionItemKind
+  -- blink の絞り込みは . や / で語を区切るので、そこまでの部分が合うものだけに先に減らす
+  local head = (typed:match("^.*[./]") or ""):lower()
   local function push(word, kind, group, description)
-    if word ~= typed and not seen[word] then
+    if word ~= typed and not seen[word] and vim.startswith(word:lower(), head) then
       seen[word] = true
       items[#items + 1] = {
         label = word,
         kind = kind,
-        dup = 0,
         sortText = group .. word,
         labelDetails = { description = description },
       }
@@ -306,28 +298,19 @@ function source:complete(params, callback)
     for index, value in ipairs(known.values) do
       push(value, kinds.EnumMember, string.format("%02d", index), known.description)
     end
-    return callback({ items = items, isIncomplete = false })
+    return callback({ items = items })
   end
 
-  local cursor = params.context.cursor
-  local strings, words = M.candidates(bufnr, cursor.row, cursor.col - 1)
+  local strings, words = M.candidates(bufnr, params.cursor.row, params.cursor.col)
   for _, word in ipairs(strings) do
     push(word, kinds.Value, "0", "文字列")
   end
   for _, word in ipairs(words) do
     push(word, kinds.Text, "1", "単語")
   end
-  callback({ items = items, isIncomplete = false })
+  callback({ items = items })
 end
 
-function M.register()
-  local cmp = require("cmp")
-  for _, registered in ipairs(cmp.get_registered_sources()) do
-    if registered.name == M.name then
-      return
-    end
-  end
-  cmp.register_source(M.name, source.new())
-end
+M.new = require("config.cmp_source").provider(source).new
 
 return M

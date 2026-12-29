@@ -1,14 +1,13 @@
 -- Run with: nvim --clean --headless -i NONE -l tests/editing-pairs.lua
--- プラグイン更新（:Lazy update）のあとに実行して、quote_wrap / cmp_call_parens /
--- cmp_footer_hint / Tab 選択が nvim-autopairs・nvim-cmp と噛み合っているか確かめる。
+-- プラグイン更新（:Lazy update）のあとに実行して、quote_wrap / cmp_call_parens が
+-- nvim-autopairs と噛み合っているか確かめる。補完メニューの動きは tests/completion.lua で見る。
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
 package.path = root .. "/lua/?.lua;" .. package.path
 local lazy = vim.fn.stdpath("data") .. "/lazy/"
-for _, plugin in ipairs({ "nvim-autopairs", "nvim-cmp", "LuaSnip" }) do
+for _, plugin in ipairs({ "nvim-autopairs" }) do
   assert(vim.uv.fs_stat(lazy .. plugin), plugin .. " is not installed in " .. lazy)
   vim.opt.runtimepath:prepend(lazy .. plugin)
 end
-vim.cmd("runtime! plugin/cmp.lua") -- -l では plugin/ が読まれないので cmp のイベント登録を手で読む
 
 vim.o.showmode = false
 local checks, failures = 0, {}
@@ -20,12 +19,6 @@ local function check(condition, message)
 end
 
 require("plugins.editor.autopairs")[1].config()
--- cmp.lua の依存（cmp-nvim-lsp など）は読み込まずに、設定関数だけ動かす
-for _, name in ipairs({ "config.cmp_html_tag_pairs", "config.cmp_tex_commands" }) do
-  package.loaded[name] = { register = function() end, is_reference_context = function() return false end }
-end
-require("plugins.coding.cmp")[1].config()
-local cmp = require("cmp")
 
 local function termcodes(keys)
   return vim.api.nvim_replace_termcodes(keys, true, false, true)
@@ -120,12 +113,7 @@ local function confirm_then(item, line, keys)
   vim.cmd("doautocmd BufEnter")
   captured = nil
   _G.editing_pairs_confirm = function()
-    call_parens.on_confirm_done({
-      entry = {
-        get_completion_item = function() return item end,
-        resolve = function(_, callback) callback() end,
-      },
-    })
+    call_parens.on_accept(item)
   end
   vim.api.nvim_feedkeys(
     termcodes("A<Cmd>lua editing_pairs_confirm()<CR>" .. keys .. "<Cmd>lua editing_pairs_capture()<CR><Esc>"),
@@ -140,61 +128,20 @@ check(confirm_then(bit_length, "x.bit_length", "(") == "x.bit_length()|", "no-ar
 check(confirm_then(bit_length, "x.bit_length", "(.") == "x.bit_length().|", "no-arg method: keep typing")
 check(confirm_then(to_bytes, "x.to_bytes", "(") == "x.to_bytes(|)", "method with args: cursor inside ()")
 check(confirm_then(bit_length, "x.bit_length", "a(") == "x.bit_lengtha(|)", "only right after confirm")
-
--- 補完メニュー: Tab で選択でき、枠の下辺にヒントが出る
-local footer = require("config.cmp_footer_hint")
-check(footer.pick(80) == footer.hints[1], "footer: widest hint on a wide menu")
-check(footer.pick(12) == " Tab/C-n ", "footer: shortest hint on a narrow menu")
-check(footer.pick(3) == nil, "footer: nothing when it does not fit")
-
-cmp.register_source("editing_pairs_test", {
-  complete = function(_, _, callback)
-    callback({ { label = "alpha_long_candidate_name" }, { label = "alpha_beta_long_candidate" } })
+-- シグネチャは LSP に問い合わせて（resolve）初めて分かることが多い
+local unresolved = { kind = 2, label = "bit_length" }
+call_parens.resolve({
+  resolve = function(_, _, callback)
+    callback(bit_length)
   end,
-})
-cmp.setup.buffer({ sources = { { name = "editing_pairs_test" } } })
-vim.api.nvim_buf_set_lines(0, 0, -1, false, { "alp" })
--- headless では挿入モードを 1 回の feedkeys の中で続ける（途中の確認は <Cmd> で行う）
-local menu = {}
-_G.editing_pairs_menu = function(step)
-  if step == "open" then
-    require("cmp").complete()
-    vim.wait(3000, cmp.visible)
-    menu.visible = cmp.visible()
-    for _, win in ipairs(vim.api.nvim_list_wins()) do
-      local config = vim.api.nvim_win_get_config(win)
-      if config.relative ~= "" and config.footer then
-        menu.footer = config.footer[1] and config.footer[1][1]
-      end
-    end
-  else
-    -- cmp のキーマップは入力が途切れた後に張られるので、設定した関数を直接呼ぶ
-    local key = step == "tab" and "<Tab>" or "<S-Tab>"
-    cmp.get_config().mapping[key].i(function()
-      menu[step .. "_fallback"] = true
-    end)
-    vim.wait(300)
-    local entry = cmp.get_selected_entry()
-    menu[step] = entry and entry:get_completion_item().label or false
-  end
-end
-vim.api.nvim_feedkeys(
-  termcodes(
-    "A<Cmd>lua editing_pairs_menu('open')<CR>"
-      .. "<Cmd>lua editing_pairs_menu('tab')<CR>"
-      .. "<Cmd>lua editing_pairs_menu('shift_tab')<CR>"
-      .. "<C-e><Esc>"
-  ),
-  "mtx",
-  false
-)
-check(menu.visible == true, "cmp: menu opens")
-check(type(menu.footer) == "string" and menu.footer:find("Tab", 1, true) ~= nil, "cmp: footer hint shown, got " .. tostring(menu.footer))
-check(menu.tab == "alpha_long_candidate_name", "cmp: Tab selects first item, got " .. tostring(menu.tab))
-check(menu.shift_tab == false, "cmp: S-Tab goes back, got " .. tostring(menu.shift_tab))
-check(not menu.tab_fallback and not menu.shift_tab_fallback, "cmp: Tab is not passed through while the menu is open")
-local plain_tab = type_keys("python", "|", "<Tab>x")
-check(plain_tab ~= nil and plain_tab:match("^%s+x|$") ~= nil, "Tab without menu inserts indent, got " .. tostring(plain_tab))
+}, unresolved, function() end)
+check(confirm_then(unresolved, "x.bit_length", "(") == "x.bit_length()|", "no-arg method known only after resolve")
+
+-- メニューの枠の下辺に出すヒント
+local menu_window = require("config.cmp_menu_window")
+check(menu_window.pick(80) == menu_window.hints[1], "footer: widest hint on a wide menu")
+check(menu_window.pick(12) == " Tab/C-n ", "footer: shortest hint on a narrow menu")
+check(menu_window.pick(3) == nil, "footer: nothing when it does not fit")
 
 if #failures > 0 then
   io.stderr:write(table.concat(failures, "\n") .. "\n")

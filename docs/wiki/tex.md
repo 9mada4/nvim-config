@@ -6,7 +6,7 @@
 | --- | --- |
 | ビルド、PDF を開く、クリーン、保存時の処理 | `lua/config/latex.lua` |
 | 補完 (コマンド、環境、ラベル、文献、ファイルパス) | `lua/config/cmp_tex_commands.lua` |
-| 補完ソースの登録 | `lua/plugins/coding/cmp.lua` |
+| 補完メニューの設定 ([補完メニュー](completion.md)) | `lua/plugins/coding/cmp.lua` |
 | `{` の自動ペア | `lua/plugins/editor/autopairs.lua` |
 | ℃ の書き方のヒント | `lua/config/tex_celsius_hint.lua` |
 | キーマップ | `lua/config/keymaps.lua` |
@@ -127,7 +127,7 @@ Tree-sitter の `latex` パーサーは入れているが、`.tex` では起動�
 
 ## 補完
 
-TeX のバッファでは補完の候補元が `tex_commands` (自前)、`buffer`、`path`、`nvim_lsp` の順になる。TeX 用の LSP (texlab など) は入れていない。
+TeX のバッファでは補完の候補元が `tex_commands` (自前)、`buffer_words` (自前)、`path`、`lsp` の順になる。TeX 用の LSP (texlab など) は入れていない。
 
 | 書いているところ | 出る候補 |
 | --- | --- |
@@ -143,7 +143,7 @@ TeX のバッファでは補完の候補元が `tex_commands` (自前)、`buffer
 - `\begin` の候補には、図 (`\begin figure textwidth`) と booktabs の表 (`\begin table booktabs`) のひな形もある。
 - `{` を打って `}` が自動で入った直後に、ラベル、文献、ファイルの候補が自動で出る。
 - ラベルと文献キーは、ルートファイルから `\input` / `\include` をたどってプロジェクト全体から集める。ルートが見つからないときは今のファイルだけを見る。
-- ラベルや文献を補完している間は、`buffer` (開いているファイルの単語) の候補は出さない。
+- ラベルや文献を補完している間は、`buffer_words` (開いているファイルの単語) の候補は出さない。
 
 ## ℃ の書き方のヒント
 
